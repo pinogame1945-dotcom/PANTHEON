@@ -23,12 +23,16 @@ public class MainActivity extends Activity {
     private ScrollView scroll;
     private Weather weather;
     private boolean weatherPage=false;
+    private android.webkit.WebView radarView;
+    private String radarLoadedUrl="";
+    private boolean radarExpanded=false;
+    private android.app.Dialog radarDialog;
     private final android.os.Handler refreshHandler=new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable periodic=new Runnable(){public void run(){if(weather!=null)weather.refresh(false);refreshHandler.postDelayed(this,300000);}};
     private void weatherChanged(){if(isFinishing()||isDestroyed())return;if(weatherPage||(page==0&&module<0)){int y=scroll==null?0:scroll.getScrollY();render();scroll.post(()->scroll.scrollTo(0,y));}}
     private void openWeather(){weatherPage=true;render();if(weather.allowed())weather.refresh(false);else weather.permission();}
-    @Override protected void onResume(){super.onResume();weather.resume();refreshHandler.postDelayed(periodic,300000);if(!weather.allowed()&&!getPreferences(MODE_PRIVATE).getBoolean("askedLocation",false)){getPreferences(MODE_PRIVATE).edit().putBoolean("askedLocation",true).apply();weather.permission();}}
-    @Override protected void onPause(){refreshHandler.removeCallbacks(periodic);weather.pause();super.onPause();}
+    @Override protected void onResume(){super.onResume();if(radarView!=null)radarView.onResume();weather.resume();refreshHandler.postDelayed(periodic,300000);if(!weather.allowed()&&!getPreferences(MODE_PRIVATE).getBoolean("askedLocation",false)){getPreferences(MODE_PRIVATE).edit().putBoolean("askedLocation",true).apply();weather.permission();}}
+    @Override protected void onPause(){refreshHandler.removeCallbacks(periodic);if(radarView!=null)radarView.onPause();weather.pause();super.onPause();}
     @Override public void onRequestPermissionsResult(int req,String[] p,int[] grants){super.onRequestPermissionsResult(req,p,grants);if(req==Weather.REQUEST){if(weather.allowed())weather.refresh(true);else{weather.status="位置情報が許可されていません";weatherChanged();}}}
     private int base(){return dawn?0xff343054:0xff102c60;}
     private int top(){return dawn?0xff7b80c8:0xff4f5de7;}
@@ -49,6 +53,7 @@ public class MainActivity extends Activity {
     private LinearLayout card(LinearLayout p){LinearLayout c=column();c.setPadding(dp(20),dp(18),dp(20),dp(18));c.setBackground(rounded(0x25000000,24));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(12);p.addView(c,lp);return c;}
     private void heading(LinearLayout p,String title,String sub){add(p,txt(title,22,white,true),-2);if(!sub.isEmpty()){space(p,5);add(p,txt(sub,13,muted,false),-2);}space(p,14);}
     private void render(){
+        if(!weatherPage)releaseRadar();
         if(weatherPage){renderWeather();return;}
         getWindow().setStatusBarColor(top());getWindow().setNavigationBarColor(base());getWindow().getDecorView().setSystemUiVisibility(0);
         shell=column();shell.setBackgroundColor(base());setContentView(shell);
@@ -120,15 +125,76 @@ public class MainActivity extends Activity {
         body=column();body.setPadding(dp(16),0,dp(16),dp(20));add(all,body,-2);
         if(weather.data==null){LinearLayout c=card(body);heading(c,weather.busy?"天気を取得中":"現在地の天気",weather.status);TextView b=txt("現在地を取得する",16,white,true);b.setGravity(Gravity.CENTER);add(c,b,48);clickable(b,0x22ffffff,16,()->weather.permission());}
         else{
-            hourly();sunCard();daily();
+            hourly();daily();precipitationCard();sunCard();moonCard();
             LinearLayout c=card(body);heading(c,"詳細情報","現在の予測値");
             LinearLayout r=row();stat(r,Weather.fmt(weather.current("relative_humidity_2m"),"%"),"湿度");stat(r,Weather.decimal(weather.current("wind_speed_10m"),"m/s"),"風速");add(c,r,-2);space(c,20);
             LinearLayout r2=row();stat(r2,Weather.fmt(weather.current("surface_pressure"),""),"気圧 hPa");stat(r2,Weather.decimal(weather.value("daily","uv_index_max",0),""),"今日の最大UV");add(c,r2,-2);space(c,20);
-            LinearLayout r3=row();stat(r3,Weather.decimal(weather.current("precipitation"),"mm"),"降水量");stat(r3,Weather.fmt(weather.current("wind_direction_10m"),"°"),"風向");add(c,r3,-2);
+            LinearLayout r3=row();stat(r3,Weather.decimal(weather.current("precipitation"),"mm"),"降水量");stat(r3,Weather.direction(weather.current("wind_direction_10m")),"風向（吹いてくる方角）");add(c,r3,-2);
+            extraWeather();airCard();
         }
-        TextView source=txt("気象データ：Open-Meteo · 数値予報モデル\n気象警報・雨雲レーダーは未対応",12,muted,false);source.setGravity(Gravity.CENTER);add(body,source,-2);space(body,12);
+        radarCard();warningCard();
+        TextView source=txt("気象データ：Open-Meteo · 数値予報モデル\n大気質：CAMS / Open-Meteo · 雨雲：気象庁",12,muted,false);source.setGravity(Gravity.CENTER);add(body,source,-2);space(body,12);
         source.setOnClickListener(v->{try{startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("https://open-meteo.com/")));}catch(Exception ignored){}});
     }
+    private void pair(LinearLayout parent,String a,String av,String b,String bv){LinearLayout r=row();stat(r,av,a);stat(r,bv,b);add(parent,r,-2);space(parent,16);}
+    private void extraWeather(){
+        LinearLayout c=card(body);heading(c,"風・空の状態","現在のモデル予測値");
+        pair(c,"最大瞬間風速",Weather.decimal(weather.current("wind_gusts_10m"),"m/s"),"視程",Weather.decimal(weather.current("visibility")/1000,"km"));
+        pair(c,"雲量",Weather.fmt(weather.current("cloud_cover"),"%"),"海面気圧",Weather.fmt(weather.current("pressure_msl"),""));
+        pair(c,"下層雲",Weather.fmt(weather.current("cloud_cover_low"),"%"),"中層雲",Weather.fmt(weather.current("cloud_cover_mid"),"%"));
+        pair(c,"上層雲",Weather.fmt(weather.current("cloud_cover_high"),"%"),"現在のUV指数",Weather.decimal(weather.current("uv_index"),""));
+        pair(c,"露点温度",Weather.decimal(weather.current("dew_point_2m"),"°"),"湿球温度",Weather.decimal(weather.current("wet_bulb_temperature_2m"),"°"));
+        pair(c,"積雪深",Weather.decimal(weather.current("snow_depth")*100,"cm"),"今日の降雪量",Weather.decimal(weather.value("daily","snowfall_sum",0),"cm"));
+        pair(c,"日照時間（今日）",Weather.duration(weather.value("daily","sunshine_duration",0)),"昼の長さ",Weather.duration(weather.value("daily","daylight_duration",0)));
+        pair(c,"日射量 W/m²",Weather.fmt(weather.current("shortwave_radiation"),""),"CAPE J/kg",Weather.fmt(weather.current("cape"),""));
+        add(c,txt("CAPEは大気の不安定さの目安。雷雨の発生を保証するものではありません。",12,muted,false),-2);
+    }
+    private void precipitationCard(){
+        LinearLayout c=card(body);heading(c,"降水量","今後24時間・1時間ごとの予測量");
+        pair(c,"今日の総降水量",Weather.decimal(weather.value("daily","precipitation_sum",0),"mm"),"降水時間",Weather.duration(weather.value("daily","precipitation_hours",0)*3600));
+        int start=weather.firstHour(),n=Math.min(24,weather.count("hourly")-start);if(n<=0)return;
+        HorizontalScrollView hs=new HorizontalScrollView(this);hs.setHorizontalScrollBarEnabled(false);add(c,hs,-2);LinearLayout cols=row();cols.setGravity(Gravity.BOTTOM);hs.addView(cols,new HorizontalScrollView.LayoutParams(-2,-2));
+        double max=1;for(int i=0;i<n;i++){double v=weather.value("hourly","precipitation",start+i);if(Double.isFinite(v))max=Math.max(max,v);}
+        for(int i=0;i<n;i++){double v=weather.value("hourly","precipitation",start+i);LinearLayout col=column();col.setGravity(Gravity.CENTER_HORIZONTAL);cols.addView(col,new LinearLayout.LayoutParams(dp(48),-2));TextView amount=txt(Weather.decimal(v,""),11,muted,false);amount.setGravity(Gravity.CENTER);add(col,amount,-2);FrameLayout slot=new FrameLayout(this);add(col,slot,70);if(Double.isFinite(v)&&v>0){View bar=new View(this);bar.setBackground(rounded(0xff78bdf2,4));FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(dp(16),Math.max(dp(2),(int)(dp(66)*v/max)),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);slot.addView(bar,bp);}else if(Double.isFinite(v)){View line=new View(this);line.setBackgroundColor(0xff78bdf2);slot.addView(line,new FrameLayout.LayoutParams(dp(16),dp(1),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL));}space(col,6);TextView time=txt(Weather.clock(weather.item("hourly","time",start+i)),11,muted,false);time.setGravity(Gravity.CENTER);add(col,time,-2);}
+        space(c,10);add(c,txt("単位：mm / 時間",12,muted,false),-2);
+    }
+    private void moonCard(){LinearLayout c=card(body);heading(c,"月の情報","今日の天文データ");
+        pair(c,"月の出",Weather.clock(weather.item("daily","moonrise",0)),"月の入り",Weather.clock(weather.item("daily","moonset",0)));
+        double phase=weather.value("daily","moon_phase",0);if(Double.isFinite(phase)&&phase>=0&&phase<=1){String[] names={"新月","三日月","上弦","十三夜付近","満月","欠けゆく月","下弦","明け方の月"};int index=(int)Math.round(phase*8)%8;add(c,txt(names[index],24,white,true),-2);space(c,6);add(c,txt("推定月齢 "+Weather.decimal(phase*29.53059,"日")+"（概算）",13,muted,false),-2);}else add(c,txt("月相データ未取得",13,muted,false),-2);
+    }
+    private void airCard(){LinearLayout c=card(body);heading(c,"大気質",weather.airTime()+" · CAMS予測");
+        double aq=weather.airValue("us_aqi");if(Double.isFinite(aq)){String level=aq<=50?"良好":aq<=100?"普通":aq<=150?"敏感な人は注意":aq<=200?"健康に良くない":aq<=300?"非常に悪い":"危険";add(c,txt(Weather.fmt(aq,"")+"  "+level,25,white,true),-2);space(c,7);add(c,txt("米国AQI基準・モデル推計",12,muted,false),-2);space(c,16);}
+        pair(c,"PM2.5 µg/m³",Weather.decimal(weather.airValue("pm2_5"),""),"PM10 µg/m³",Weather.decimal(weather.airValue("pm10"),""));
+        pair(c,"砂塵 µg/m³",Weather.decimal(weather.airValue("dust"),""),"オゾン µg/m³",Weather.decimal(weather.airValue("ozone"),""));
+        pair(c,"二酸化窒素 µg/m³",Weather.decimal(weather.airValue("nitrogen_dioxide"),""),"二酸化硫黄 µg/m³",Weather.decimal(weather.airValue("sulphur_dioxide"),""));
+        pair(c,"一酸化炭素 µg/m³",Weather.decimal(weather.airValue("carbon_monoxide"),""),"エアロゾル光学的厚さ",Weather.decimal(weather.airValue("aerosol_optical_depth"),""));
+        add(c,txt("砂塵は黄砂の公式観測ではありません。花粉は日本の提供対象外です。",12,muted,false),-2);
+    }
+    private void external(String url){try{startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(url)));}catch(Exception e){Toast.makeText(this,"ブラウザを開けません",Toast.LENGTH_SHORT).show();}}
+    private TextView action(LinearLayout parent,String label,Runnable run){TextView b=txt(label,14,white,true);b.setGravity(Gravity.CENTER);add(parent,b,48);clickable(b,0x22ffffff,16,run);return b;}
+    private android.webkit.WebView jmaWeb(String url){
+        android.webkit.WebView w=new android.webkit.WebView(this);
+        w.setBackgroundColor(0xfff1f3f5);
+        android.webkit.WebSettings settings=w.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);settings.setAllowFileAccess(false);settings.setAllowContentAccess(false);settings.setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW);settings.setGeolocationEnabled(false);
+        w.setWebViewClient(new android.webkit.WebViewClient(){
+            @Override public boolean shouldOverrideUrlLoading(android.webkit.WebView view,android.webkit.WebResourceRequest request){if(!request.isForMainFrame())return false;android.net.Uri u=request.getUrl();String host=u.getHost();if("https".equals(u.getScheme())&&("www.jma.go.jp".equals(host)||"www.data.jma.go.jp".equals(host)))return false;if("https".equals(u.getScheme()))external(u.toString());return true;}
+        });
+        w.setOnTouchListener((v,event)->{int a=event.getActionMasked();v.getParent().requestDisallowInterceptTouchEvent(a!=MotionEvent.ACTION_UP&&a!=MotionEvent.ACTION_CANCEL);return false;});
+        w.loadUrl(url);return w;
+    }
+    private void releaseRadar(){if(radarView!=null){android.view.ViewParent parent=radarView.getParent();if(parent instanceof android.view.ViewGroup)((android.view.ViewGroup)parent).removeView(radarView);radarView.stopLoading();radarView.destroy();radarView=null;}radarLoadedUrl="";radarExpanded=false;}
+    @Override protected void onDestroy(){if(radarDialog!=null)radarDialog.dismiss();releaseRadar();super.onDestroy();}
+    private void radarCard(){
+        LinearLayout c=card(body);heading(c,"雨雲の動き","気象庁・高解像度降水ナウキャスト");
+        if(radarExpanded){String url=weather.radarUrl();if(radarView==null){radarView=jmaWeb(url);radarLoadedUrl=url;}else{android.view.ViewParent p=radarView.getParent();if(p instanceof android.view.ViewGroup)((android.view.ViewGroup)p).removeView(radarView);if(!radarLoadedUrl.equals(url)){radarLoadedUrl=url;radarView.loadUrl(url);}}add(c,radarView,400);space(c,10);action(c,"地図を閉じる",()->{int y=scroll.getScrollY();releaseRadar();render();scroll.post(()->scroll.scrollTo(0,y));});}
+        else action(c,"雨雲レーダーを表示  ›",()->{int y=scroll.getScrollY();radarExpanded=true;render();scroll.post(()->scroll.scrollTo(0,y));});
+        space(c,8);action(c,"全画面で表示",this::fullRadar);space(c,8);action(c,"気象庁公式サイトを開く",()->external(weather.radarUrl()));
+        space(c,8);add(c,txt("出典：気象庁。地図・時系列操作は公式ページの機能です。",12,muted,false),-2);
+    }
+    private void fullRadar(){
+        if(radarDialog!=null)return;android.app.Dialog dialog=new android.app.Dialog(this,android.R.style.Theme_Material_NoActionBar);radarDialog=dialog;LinearLayout root=column();root.setBackgroundColor(weatherBase());TextView close=txt("‹  雨雲の動き  ·  気象庁",18,white,true);close.setGravity(Gravity.CENTER_VERTICAL);close.setPadding(dp(20),0,0,0);add(root,close,56);close.setOnClickListener(v->dialog.dismiss());android.webkit.WebView w=jmaWeb(weather.radarUrl());root.addView(w,new LinearLayout.LayoutParams(-1,0,1));dialog.setContentView(root);dialog.setOnDismissListener(d->{root.removeView(w);w.stopLoading();w.destroy();radarDialog=null;});dialog.show();if(dialog.getWindow()!=null)dialog.getWindow().setLayout(-1,-1);
+    }
+    private void warningCard(){LinearLayout c=card(body);heading(c,"気象警報・注意報","気象庁の公式発表を確認");add(c,txt("警報の自動取得は未対応です。最新の発表は公式ページで確認してください。",13,muted,false),-2);space(c,10);action(c,"警報・注意報を見る  ›",()->external("https://www.jma.go.jp/bosai/warning/"));}
     private void hourly(){
         LinearLayout c=card(body);heading(c,"時間別予報","今後24時間");HorizontalScrollView hsv=new HorizontalScrollView(this);hsv.setHorizontalScrollBarEnabled(false);add(c,hsv,-2);
         LinearLayout block=column();hsv.addView(block,new HorizontalScrollView.LayoutParams(-2,-2));int first=weather.firstHour(),n=Math.min(24,weather.count("hourly")-first);if(n<=0)return;
@@ -140,6 +206,7 @@ public class MainActivity extends Activity {
     private void daily(){
         LinearLayout c=card(body);heading(c,"10日間予報","最低・最高気温／降水確率");int n=weather.count("daily");double min=Double.POSITIVE_INFINITY,max=Double.NEGATIVE_INFINITY;
         for(int i=0;i<n;i++){double a=weather.value("daily","temperature_2m_min",i),b=weather.value("daily","temperature_2m_max",i);if(Double.isFinite(a))min=Math.min(min,a);if(Double.isFinite(b))max=Math.max(max,b);}
+        add(c,txt("気温範囲："+Weather.fmt(min,"°")+" 〜 "+Weather.fmt(max,"°")+"（全日共通）",12,muted,false),-2);space(c,8);
         for(int i=0;i<n;i++){LinearLayout r=row();String d=weather.item("daily","time",i);String label=d.length()>=10?d.substring(5).replace("-","/"):"—";if(i==0)label="今日";else if(i==1)label="明日";else try{label+=" "+java.time.LocalDate.parse(d).getDayOfWeek().getDisplayName(java.time.format.TextStyle.SHORT,java.util.Locale.JAPAN);}catch(Exception ignored){}
         r.addView(txt(label,13,white,true),new LinearLayout.LayoutParams(dp(66),-2));r.addView(new WeatherGlyph(this,Weather.currentCode(weather.value("daily","weather_code",i)),false),new LinearLayout.LayoutParams(dp(29),dp(29)));TextView rain=txt(Weather.fmt(weather.value("daily","precipitation_probability_max",i),"%"),12,0xffa7ccee,false);rain.setGravity(Gravity.CENTER);r.addView(rain,new LinearLayout.LayoutParams(dp(43),-2));
         double low=weather.value("daily","temperature_2m_min",i),high=weather.value("daily","temperature_2m_max",i);TextView lo=txt(Weather.fmt(low,"°"),14,0xffa7d7ff,true);lo.setGravity(Gravity.END);r.addView(lo,new LinearLayout.LayoutParams(dp(31),-2));r.addView(new RangeBar(this,low,high,min,max),new LinearLayout.LayoutParams(0,dp(18),1));TextView hi=txt(Weather.fmt(high,"°"),14,white,true);hi.setGravity(Gravity.END);r.addView(hi,new LinearLayout.LayoutParams(dp(32),-2));add(c,r,46);if(i<n-1){View sep=new View(this);sep.setBackgroundColor(0x16ffffff);add(c,sep,1);}}
@@ -147,7 +214,7 @@ public class MainActivity extends Activity {
     private void sunCard(){LinearLayout c=card(body);heading(c,"日の出・日の入り","今日");LinearLayout r=row();LinearLayout labels=column();add(labels,txt("日の出  "+Weather.clock(weather.item("daily","sunrise",0)),16,white,true),-2);space(labels,9);add(labels,txt("日の入  "+Weather.clock(weather.item("daily","sunset",0)),16,white,true),-2);weight(r,labels);r.addView(new SunArc(this),new LinearLayout.LayoutParams(dp(120),dp(64)));add(c,r,-2);}
     private class WeatherGlyph extends View{Paint p=new Paint(3);int code;boolean night;WeatherGlyph(Context c,int code,boolean night){super(c);this.code=code;this.night=night;}protected void onDraw(Canvas c){float x=getWidth()/2f,y=getHeight()/2f,r=Math.min(getWidth(),getHeight())*.25f;p.setColor(0xffffe4a3);if(code<0){p.setColor(0xffaab8d4);c.drawCircle(x,y,r*.35f,p);return;}if(code<=1){if(night){p.setColor(0xffdce8ff);Path path=new Path();path.addCircle(x,y,r*1.2f,Path.Direction.CW);Path hole=new Path();hole.addCircle(x+r*.55f,y-r*.45f,r,Path.Direction.CW);path.op(hole,Path.Op.DIFFERENCE);c.drawPath(path,p);}else{c.drawCircle(x,y,r,p);p.setStrokeWidth(dp(1.4f));for(int i=0;i<8;i++){double a=i*Math.PI/4;c.drawLine(x+(float)Math.cos(a)*r*1.3f,y+(float)Math.sin(a)*r*1.3f,x+(float)Math.cos(a)*r*1.65f,y+(float)Math.sin(a)*r*1.65f,p);}}return;}if(code==2)c.drawCircle(x+r*.5f,y-r*.6f,r*.8f,p);p.setColor(0xffd9e4f4);c.drawCircle(x-r*.65f,y,r*.65f,p);c.drawCircle(x,y-r*.42f,r*.9f,p);c.drawCircle(x+r*.72f,y,r*.65f,p);c.drawRoundRect(x-r*1.3f,y-r*.1f,x+r*1.35f,y+r*.65f,r*.4f,r*.4f,p);if(code>=51){p.setColor(code>=71&&code<=77?0xffffffff:0xff8dc9ff);p.setStrokeWidth(dp(1.5f));for(int j=-1;j<=1;j++)c.drawLine(x+j*r*.7f,y+r*.9f,x+j*r*.7f-r*.16f,y+r*1.55f,p);}}}
     private class TempGraph extends View{Paint p=new Paint(3);double[] t;TempGraph(Context c,double[] t){super(c);this.t=t;}protected void onDraw(Canvas c){double min=Double.POSITIVE_INFINITY,max=Double.NEGATIVE_INFINITY;for(double v:t)if(Double.isFinite(v)){min=Math.min(min,v);max=Math.max(max,v);}if(!Double.isFinite(min))return;double span=Math.max(2,max-min);float step=dp(58),h=getHeight();Path path=new Path();boolean started=false;float[] ys=new float[t.length];for(int i=0;i<t.length;i++){if(!Double.isFinite(t[i])){started=false;ys[i]=Float.NaN;continue;}float x=step*(i+.5f),y=(float)(h*.82-(t[i]-min)/span*h*.64);ys[i]=y;if(started)path.lineTo(x,y);else{path.moveTo(x,y);started=true;}}p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1.5f));p.setColor(0xffe4dbb4);c.drawPath(path,p);p.setStyle(Paint.Style.FILL);p.setColor(white);for(int i=0;i<t.length;i++)if(Float.isFinite(ys[i]))c.drawCircle(step*(i+.5f),ys[i],dp(3),p);}}
-    private class RangeBar extends View{Paint p=new Paint(3);double a,b,min,max;RangeBar(Context c,double a,double b,double min,double max){super(c);this.a=a;this.b=b;this.min=min;this.max=max;}protected void onDraw(Canvas c){float l=dp(5),r=getWidth()-dp(5),y=getHeight()/2f;p.setColor(0x30ffffff);p.setStrokeWidth(dp(6));p.setStrokeCap(Paint.Cap.ROUND);c.drawLine(l,y,r,y,p);if(!Double.isFinite(a)||!Double.isFinite(b)||!Double.isFinite(min)||!Double.isFinite(max))return;double range=Math.max(1,max-min);float x=l+(float)((a-min)/range)*(r-l),z=l+(float)((b-min)/range)*(r-l);p.setShader(new LinearGradient(l,0,Math.max(l+1,r),0,0xff85c9ff,0xffffd18f,Shader.TileMode.CLAMP));c.drawLine(x,y,z,y,p);p.setShader(null);}}
+    private class RangeBar extends View{Paint p=new Paint(3);double a,b,min,max;RangeBar(Context c,double a,double b,double min,double max){super(c);this.a=a;this.b=b;this.min=min;this.max=max;}protected void onDraw(Canvas c){float l=dp(5),r=getWidth()-dp(5),y=getHeight()/2f;p.setColor(0x30ffffff);p.setStrokeWidth(dp(6));p.setStrokeCap(Paint.Cap.ROUND);c.drawLine(l,y,r,y,p);if(!Double.isFinite(a)||!Double.isFinite(b)||!Double.isFinite(min)||!Double.isFinite(max))return;double range=Math.max(1,max-min);float x=l+(float)((a-min)/range)*(r-l),z=l+(float)((b-min)/range)*(r-l);p.setColor(0xffffffff);p.setAlpha(255);p.setShader(new LinearGradient(l,0,Math.max(l+1,r),0,0xff85c9ff,0xffffd18f,Shader.TileMode.CLAMP));c.drawLine(x,y,z,y,p);p.setShader(null);}}
     private class SunArc extends View{Paint p=new Paint(3);SunArc(Context c){super(c);}protected void onDraw(Canvas c){float w=getWidth(),h=getHeight();p.setColor(0x55ffffff);p.setStrokeWidth(dp(1));c.drawLine(0,h*.8f,w,h*.8f,p);p.setColor(white);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2));c.drawArc(new RectF(w*.07f,h*.1f,w*.93f,h*1.5f),180,180,false,p);p.setStyle(Paint.Style.FILL);String sr=weather.item("daily","sunrise",0),ss=weather.item("daily","sunset",0),now=weather.text("time");try{java.time.LocalDateTime a=java.time.LocalDateTime.parse(sr),b=java.time.LocalDateTime.parse(ss),t=java.time.LocalDateTime.parse(now);double fraction=Math.max(0,Math.min(1,(double)java.time.Duration.between(a,t).toMinutes()/Math.max(1,java.time.Duration.between(a,b).toMinutes())));double angle=Math.PI*(1-fraction);p.setColor(0xffffdf9e);c.drawCircle(w*.5f+(float)Math.cos(angle)*w*.43f,h*.8f-(float)Math.sin(angle)*h*.7f,dp(4),p);}catch(Exception ignored){}}}
     private class WeatherSky extends View{Paint p=new Paint(3);WeatherSky(Context c){super(c);}protected void onDraw(Canvas c){float w=getWidth(),h=getHeight();int code=weather.code();boolean night=weather.current("is_day")==0;int mid=night?0xff50578b:code>=51?0xff62758d:code>=3?0xff91a1b3:0xff8f9de4;p.setShader(new LinearGradient(0,0,0,h,new int[]{weatherTop(),mid,weatherBase()},new float[]{0,.56f,1},Shader.TileMode.CLAMP));c.drawRect(0,0,w,h,p);p.setShader(null);float x=w*.78f,y=h*.47f; if(code>=0&&code<=2){p.setShader(new RadialGradient(x,y,w*.24f,new int[]{0x77fff3d7,0x00fff3d7},null,Shader.TileMode.CLAMP));c.drawCircle(x,y,w*.24f,p);p.setShader(null);p.setColor(night?0xffdbe5fa:0xffffe4b1);c.drawCircle(x,y,w*.065f,p);}if(code>=2){p.setColor(0x35e6edf9);for(int i=0;i<3;i++)c.drawOval(w*(.48f+i*.14f),h*(.43f-i*.055f),w*(.79f+i*.13f),h*(.55f-i*.055f),p);}Path a=new Path();a.moveTo(0,h*.8f);a.lineTo(w*.2f,h*.73f);a.lineTo(w*.43f,h*.79f);a.lineTo(w*.65f,h*.7f);a.lineTo(w,h*.78f);a.lineTo(w,h);a.lineTo(0,h);a.close();p.setColor(0x8832436c);c.drawPath(a,p);p.setShader(new LinearGradient(0,h*.77f,0,h,weatherBase()&0x00ffffff,weatherBase(),Shader.TileMode.CLAMP));c.drawRect(0,h*.77f,w,h,p);p.setShader(null);}}
     private class Graph extends View{
