@@ -78,7 +78,7 @@ public class MainActivity extends Activity {
         }
         else {add(header,txt("すべての機能",34,white,true),-2);space(header,8);add(header,txt("ひとつの場所に、必要なものを。",15,white,false),-2);}
         body=column();body.setPadding(dp(16),0,dp(16),dp(18));add(content,body,-2);
-        if(module>=0)detail();else if(page==0)home();else modules();
+        if(module>=0)detail();else if(page==0){homeWarning();home();}else modules();
         navigation();
     }
     private void open(int i){module=i;render();}
@@ -123,6 +123,7 @@ public class MainActivity extends Activity {
         TextView reload=txt("↻",28,white,false);reload.setGravity(Gravity.CENTER);bar.addView(reload,new LinearLayout.LayoutParams(dp(48),dp(48)));clickable(reload,0x14000000,24,()->weather.permission());reload.setContentDescription("現在地と天気を更新");add(head,bar,48);
         space(head,20);add(head,txt(weather.temp(),82,white,false),-2);space(head,12);add(head,txt(weather.condition(),25,white,true),-2);space(head,18);add(head,txt(weather.highLow(),16,white,true),-2);space(head,7);add(head,txt("体感温度 "+Weather.fmt(weather.current("apparent_temperature"),"°"),16,white,true),-2);space(head,9);add(head,txt(weather.timeLabel(),12,muted,false),-2);
         body=column();body.setPadding(dp(16),0,dp(16),dp(20));add(all,body,-2);
+        warningCard();
         if(weather.data==null){LinearLayout c=card(body);heading(c,weather.busy?"天気を取得中":"現在地の天気",weather.status);TextView b=txt("現在地を取得する",16,white,true);b.setGravity(Gravity.CENTER);add(c,b,48);clickable(b,0x22ffffff,16,()->weather.permission());}
         else{
             hourly();daily();precipitationCard();sunCard();moonCard();
@@ -132,7 +133,7 @@ public class MainActivity extends Activity {
             LinearLayout r3=row();stat(r3,Weather.decimal(weather.current("precipitation"),"mm"),"降水量");stat(r3,Weather.direction(weather.current("wind_direction_10m")),"風向（吹いてくる方角）");add(c,r3,-2);
             extraWeather();airCard();
         }
-        radarCard();warningCard();
+        radarCard();
         TextView source=txt("気象データ：Open-Meteo · 数値予報モデル\n大気質：CAMS / Open-Meteo · 雨雲：気象庁",12,muted,false);source.setGravity(Gravity.CENTER);add(body,source,-2);space(body,12);
         source.setOnClickListener(v->{try{startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("https://open-meteo.com/")));}catch(Exception ignored){}});
     }
@@ -172,29 +173,48 @@ public class MainActivity extends Activity {
     }
     private void external(String url){try{startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(url)));}catch(Exception e){Toast.makeText(this,"ブラウザを開けません",Toast.LENGTH_SHORT).show();}}
     private TextView action(LinearLayout parent,String label,Runnable run){TextView b=txt(label,14,white,true);b.setGravity(Gravity.CENTER);add(parent,b,48);clickable(b,0x22ffffff,16,run);return b;}
-    private android.webkit.WebView jmaWeb(String url){
+    private android.webkit.WebView jmaWeb(String url,boolean compact){
         android.webkit.WebView w=new android.webkit.WebView(this);
         w.setBackgroundColor(0xfff1f3f5);
         android.webkit.WebSettings settings=w.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);settings.setAllowFileAccess(false);settings.setAllowContentAccess(false);settings.setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW);settings.setGeolocationEnabled(false);
         w.setWebViewClient(new android.webkit.WebViewClient(){
+            @Override public void onPageFinished(android.webkit.WebView view,String url){super.onPageFinished(view,url);if(compact&&url.startsWith("https://www.jma.go.jp/bosai/nowc/"))applyCompactRadar(view);}
             @Override public boolean shouldOverrideUrlLoading(android.webkit.WebView view,android.webkit.WebResourceRequest request){if(!request.isForMainFrame())return false;android.net.Uri u=request.getUrl();String host=u.getHost();if("https".equals(u.getScheme())&&("www.jma.go.jp".equals(host)||"www.data.jma.go.jp".equals(host)))return false;if("https".equals(u.getScheme()))external(u.toString());return true;}
         });
-        w.setOnTouchListener((v,event)->{int a=event.getActionMasked();v.getParent().requestDisallowInterceptTouchEvent(a!=MotionEvent.ACTION_UP&&a!=MotionEvent.ACTION_CANCEL);return false;});
+        w.setOnTouchListener((v,event)->{int a=event.getActionMasked();if(compact){if(a==MotionEvent.ACTION_UP)fullRadar();return true;}if(v.getParent()!=null)v.getParent().requestDisallowInterceptTouchEvent(a!=MotionEvent.ACTION_UP&&a!=MotionEvent.ACTION_CANCEL);return false;});
         w.loadUrl(url);return w;
     }
+    private void applyCompactRadar(android.webkit.WebView view){view.evaluateJavascript("(function(){if(window.__pantheonCompact)return;window.__pantheonCompact=true;function safeHide(e){if(!e||e.closest('[class*=\"attribution\"],[id*=\"attribution\"],[class*=\"copyright\"],[id*=\"copyright\"],[class*=\"scale\"],[id*=\"scale\"]'))return;var t=(e.innerText||'')+' '+(e.getAttribute('aria-label')||'')+' '+(e.getAttribute('title')||'');if(/出典|著作権|地理院|©|Copyright|\\d{1,2}月\\d{1,2}日|\\d{1,2}:\\d{2}/i.test(t))return;if(e.querySelector('canvas,svg.leaflet-zoom-animated,[class*=\"tile-pane\"],.ol-viewport'))return;e.style.setProperty('visibility','hidden','important');}function clean(){document.querySelectorAll('button,[role=\"button\"],input[type=\"range\"],.leaflet-control-zoom,.ol-zoom,.ol-rotate,.ol-full-screen,.leaflet-bar').forEach(safeHide);document.querySelectorAll('a,img,[role=\"slider\"]').forEach(function(e){var t=[e.id,e.className&&typeof e.className==='string'?e.className:'',e.getAttribute('title'),e.getAttribute('aria-label'),e.getAttribute('alt')].join(' ');if(/(^|[ _-])(zoom|play|pause|stop|prev|next|refresh|reload|menu|slider|geolocation|fullscreen)([ _-]|$)/i.test(t))safeHide(e);});}clean();var observer=new MutationObserver(function(){clean();});observer.observe(document.documentElement,{childList:true,subtree:true});setTimeout(clean,1000);setTimeout(clean,3000);})();",null);}
+    private void copyRadarDom(){if(radarView==null)return;radarView.evaluateJavascript("(function(){var out=[];var els=document.querySelectorAll('body *');for(var i=0;i<els.length&&out.length<220;i++){var e=els[i],r=e.getBoundingClientRect(),st=getComputedStyle(e);if(r.width<12||r.height<10||r.bottom<0||r.top>innerHeight||st.display==='none')continue;if(e.tagName==='IMG'&&(!e.id&&!e.className))continue;if(e.id||e.className||e.matches('button,a,input,[role]')){var cl=typeof e.className==='string'?e.className:e.className.baseVal||'';out.push(e.tagName+' #'+e.id+' .'+cl+' '+Math.round(r.x)+','+Math.round(r.y)+' '+Math.round(r.width)+'x'+Math.round(r.height)+' '+st.visibility+' '+(e.getAttribute('aria-label')||e.getAttribute('title')||'').slice(0,100));}}return 'JMA DOM '+innerWidth+'x'+innerHeight+'\\n'+out.join('\\n');})();",raw->{try{String value=new org.json.JSONArray("["+raw+"]").getString(0);android.content.ClipboardManager cb=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);cb.setPrimaryClip(android.content.ClipData.newPlainText("JMA DOM",value));Toast.makeText(this,"表示構造をコピーしました",Toast.LENGTH_SHORT).show();}catch(Exception e){Toast.makeText(this,"解析結果を取得できません",Toast.LENGTH_SHORT).show();}});}
     private void releaseRadar(){if(radarView!=null){android.view.ViewParent parent=radarView.getParent();if(parent instanceof android.view.ViewGroup)((android.view.ViewGroup)parent).removeView(radarView);radarView.stopLoading();radarView.destroy();radarView=null;}radarLoadedUrl="";radarExpanded=false;}
     @Override protected void onDestroy(){if(radarDialog!=null)radarDialog.dismiss();releaseRadar();super.onDestroy();}
     private void radarCard(){
         LinearLayout c=card(body);heading(c,"雨雲の動き","気象庁・高解像度降水ナウキャスト");
-        if(radarExpanded){String url=weather.radarUrl();if(radarView==null){radarView=jmaWeb(url);radarLoadedUrl=url;}else{android.view.ViewParent p=radarView.getParent();if(p instanceof android.view.ViewGroup)((android.view.ViewGroup)p).removeView(radarView);if(!radarLoadedUrl.equals(url)){radarLoadedUrl=url;radarView.loadUrl(url);}}add(c,radarView,400);space(c,10);action(c,"地図を閉じる",()->{int y=scroll.getScrollY();releaseRadar();render();scroll.post(()->scroll.scrollTo(0,y));});}
+        if(radarExpanded){String url=weather.radarUrl();if(radarView==null){radarView=jmaWeb(url,true);radarLoadedUrl=url;}else{android.view.ViewParent p=radarView.getParent();if(p instanceof android.view.ViewGroup)((android.view.ViewGroup)p).removeView(radarView);if(!radarLoadedUrl.equals(url)){radarLoadedUrl=url;radarView.loadUrl(url);}}add(c,radarView,320);space(c,8);add(c,txt("地図をタップして操作画面へ",12,muted,false),-2);space(c,8);action(c,"表示構造をコピー（調整用）",this::copyRadarDom);space(c,10);action(c,"地図を閉じる",()->{int y=scroll.getScrollY();releaseRadar();render();scroll.post(()->scroll.scrollTo(0,y));});}
         else action(c,"雨雲レーダーを表示  ›",()->{int y=scroll.getScrollY();radarExpanded=true;render();scroll.post(()->scroll.scrollTo(0,y));});
         space(c,8);action(c,"全画面で表示",this::fullRadar);space(c,8);action(c,"気象庁公式サイトを開く",()->external(weather.radarUrl()));
         space(c,8);add(c,txt("出典：気象庁。地図・時系列操作は公式ページの機能です。",12,muted,false),-2);
     }
     private void fullRadar(){
-        if(radarDialog!=null)return;android.app.Dialog dialog=new android.app.Dialog(this,android.R.style.Theme_Material_NoActionBar);radarDialog=dialog;LinearLayout root=column();root.setBackgroundColor(weatherBase());TextView close=txt("‹  雨雲の動き  ·  気象庁",18,white,true);close.setGravity(Gravity.CENTER_VERTICAL);close.setPadding(dp(20),0,0,0);add(root,close,56);close.setOnClickListener(v->dialog.dismiss());android.webkit.WebView w=jmaWeb(weather.radarUrl());root.addView(w,new LinearLayout.LayoutParams(-1,0,1));dialog.setContentView(root);dialog.setOnDismissListener(d->{root.removeView(w);w.stopLoading();w.destroy();radarDialog=null;});dialog.show();if(dialog.getWindow()!=null)dialog.getWindow().setLayout(-1,-1);
+        if(radarDialog!=null)return;android.app.Dialog dialog=new android.app.Dialog(this,android.R.style.Theme_Material_NoActionBar);radarDialog=dialog;LinearLayout root=column();root.setBackgroundColor(weatherBase());TextView close=txt("‹  雨雲の動き  ·  気象庁",18,white,true);close.setGravity(Gravity.CENTER_VERTICAL);close.setPadding(dp(20),0,0,0);add(root,close,56);close.setOnClickListener(v->dialog.dismiss());android.webkit.WebView w=jmaWeb(weather.radarUrl(),false);root.addView(w,new LinearLayout.LayoutParams(-1,0,1));dialog.setContentView(root);dialog.setOnDismissListener(d->{root.removeView(w);w.stopLoading();w.destroy();radarDialog=null;});dialog.show();if(dialog.getWindow()!=null)dialog.getWindow().setLayout(-1,-1);
     }
-    private void warningCard(){LinearLayout c=card(body);heading(c,"気象警報・注意報","気象庁の公式発表を確認");add(c,txt("警報の自動取得は未対応です。最新の発表は公式ページで確認してください。",13,muted,false),-2);space(c,10);action(c,"警報・注意報を見る  ›",()->external("https://www.jma.go.jp/bosai/warning/"));}
+    private int warningColor(String name){switch(JmaWarnings.severity(name)){case 4:return 0xffe2dbe9;case 3:return 0xffe3adff;case 2:return 0xffffa3a3;case 1:return 0xffffdf82;default:return muted;}}
+    private void homeWarning(){
+        JmaWarnings.Result w=weather.warnings;LinearLayout c=card(body);
+        TextView title=txt(w.summary()+"  ›",16,w.active.isEmpty()?muted:warningColor(w.active.get(0)),true);add(c,title,-2);
+        if(!w.area.isEmpty()){space(c,5);add(c,txt(w.area+" · 気象庁",12,muted,false),-2);}
+        clickable(c,0x25000000,24,this::openWeather);
+    }
+    private void warningCard(){
+        JmaWarnings.Result w=weather.warnings;LinearLayout c=card(body);
+        heading(c,"気象警報・注意報",w.area.isEmpty()?"気象庁・現在地":w.area+" · 気象庁");
+        if(w.active.isEmpty())add(c,txt(w.summary(),17,muted,true),-2);
+        else for(String name:w.active){add(c,txt(name,19,warningColor(name),true),-2);space(c,8);}
+        if(!w.complete&&!w.active.isEmpty()){space(c,6);add(c,txt(w.status,12,muted,false),-2);}
+        if(w.updated>0){space(c,7);add(c,txt(new java.text.SimpleDateFormat("MM/dd HH:mm",java.util.Locale.JAPAN).format(new java.util.Date(w.updated))+"確認",12,muted,false),-2);}
+        space(c,8);add(c,txt("河川の氾濫情報は対象外。最新情報は気象庁で確認してください。",12,muted,false),-2);space(c,10);
+        action(c,"気象庁の発表を見る  ›",()->external(w.url()));
+    }
     private void hourly(){
         LinearLayout c=card(body);heading(c,"時間別予報","今後24時間");HorizontalScrollView hsv=new HorizontalScrollView(this);hsv.setHorizontalScrollBarEnabled(false);add(c,hsv,-2);
         LinearLayout block=column();hsv.addView(block,new HorizontalScrollView.LayoutParams(-2,-2));int first=weather.firstHour(),n=Math.min(24,weather.count("hourly")-first);if(n<=0)return;
