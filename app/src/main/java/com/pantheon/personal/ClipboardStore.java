@@ -34,7 +34,8 @@ final class ClipboardStore extends SQLiteOpenHelper {
         if(id==-1){ContentValues u=new ContentValues();u.put("touched",now);db.update("clips",u,"body=?",new String[]{text});}
         return true;
     }
-    synchronized boolean capture(Context c){
+    synchronized boolean capture(Context c){return capture(c,false);}
+    synchronized boolean capture(Context c,boolean force){
         try{
             ClipboardManager cm=(ClipboardManager)c.getSystemService(Context.CLIPBOARD_SERVICE);
             ClipData clip=cm.getPrimaryClip();if(clip==null||clip.getItemCount()==0)return false;
@@ -45,7 +46,7 @@ final class ClipboardStore extends SQLiteOpenHelper {
             String text=b.toString();if(text.isEmpty())return false;
             android.content.SharedPreferences prefs=context.getSharedPreferences("clipboard_capture",Context.MODE_PRIVATE);
             String marker=stamp+":"+digest(text);
-            if(marker.equals(prefs.getString("last","")))return false;
+            if(!force&&marker.equals(prefs.getString("last","")))return false;
             if(!save(text))return false;prefs.edit().putString("last",marker).apply();return true;
         }catch(RuntimeException e){return false;}
     }
