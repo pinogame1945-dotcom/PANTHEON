@@ -27,6 +27,8 @@ final class Weather {
     final SharedPreferences cache;
     final LocationManager manager;
     JSONObject data, air;
+    JmaWarnings.Result warnings=new JmaWarnings.Result();
+    private final JmaWarnings jmaWarnings=new JmaWarnings();
     long airUpdated=0;
     double latitude=Double.NaN, longitude=Double.NaN;
     String airStatus="未取得";
@@ -48,13 +50,13 @@ final class Weather {
     void resume(){stopped=false;if(allowed())refresh(false);}
     void pause(){stopped=true;generation++;clearLocation();busy=false;}
     void clearLocation(){if(listener!=null){try{manager.removeUpdates(listener);}catch(Exception ignored){}listener=null;}if(timeout!=null){main.removeCallbacks(timeout);timeout=null;}}
-    void fail(String s){busy=false;status=s;changed.run();}
+    void fail(String s){busy=false;status=s;if(warnings.status.equals("警報を確認中…")){warnings.status="警報未取得";}changed.run();}
     void refresh(boolean force){
         if(stopped||busy)return;
-        if(!allowed()){status="位置情報の許可が必要です";changed.run();return;}
+        if(!allowed()){status="位置情報の許可が必要です";warnings=new JmaWarnings.Result();warnings.status="位置情報の許可が必要です";changed.run();return;}
         long now=System.currentTimeMillis();
         if(!force&&now-lastAttempt<300000)return;
-        lastAttempt=now;busy=true;status="現在地を取得中…";changed.run();
+        lastAttempt=now;busy=true;status="現在地を取得中…";warnings=new JmaWarnings.Result();warnings.status="警報を確認中…";changed.run();
         final int token=++generation;
         Location best=null;
         ArrayList<String> providers=new ArrayList<>();
@@ -84,6 +86,22 @@ final class Weather {
         new Thread(()->{
             try{
                 double lat=Math.round(loc.getLatitude()*1000)/1000.0,lon=Math.round(loc.getLongitude()*1000)/1000.0;
+                String label="現在地",pref="",city="",district="";
+                try{
+                    List<Address> addresses=new Geocoder(activity,Locale.JAPAN).getFromLocation(loc.getLatitude(),loc.getLongitude(),1);
+                    if(addresses!=null&&!addresses.isEmpty()){
+                        Address a=addresses.get(0);String locality=a.getLocality(),sub=a.getSubLocality();
+                        pref=a.getAdminArea()==null?"":a.getAdminArea();city=locality==null?"":locality;district=sub==null?"":sub;
+                        if(!district.isEmpty())label=district;else if(!city.isEmpty())label=city;else if(!pref.isEmpty())label=pref;
+                    }
+                }catch(Exception ignored){}
+                final String name=label, warningPref=pref, warningCity=city, warningDistrict=district;
+                new Thread(()->{
+                    JmaWarnings.Result result;
+                    synchronized(jmaWarnings){result=jmaWarnings.fetch(warningPref,warningCity,warningDistrict);}
+                    final JmaWarnings.Result warningResult=result;
+                    main.post(()->{if(stopped||generation!=token)return;warnings=warningResult;changed.run();});
+                },"jma-warnings").start();
                 String url="https://api.open-meteo.com/v1/forecast?latitude="+lat+"&longitude="+lon
                     +"&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m,surface_pressure,precipitation"
                     +"&hourly=temperature_2m,weather_code,is_day,precipitation_probability,precipitation"
@@ -97,12 +115,7 @@ final class Weather {
                 }catch(Exception extendedError){result=readJson(url);}
                 if(result.optJSONObject("current")==null||result.optJSONObject("hourly")==null||result.optJSONObject("daily")==null)throw new IOException("Incomplete forecast");
                 final JSONObject forecast=result;
-                String label="現在地";
-                try{
-                    List<Address> addresses=new Geocoder(activity,Locale.JAPAN).getFromLocation(lat,lon,1);
-                    if(addresses!=null&&!addresses.isEmpty()){Address a=addresses.get(0);String locality=a.getLocality(),sub=a.getSubLocality();if(sub!=null&&!sub.isEmpty())label=sub;else if(locality!=null&&!locality.isEmpty())label=locality;else if(a.getAdminArea()!=null)label=a.getAdminArea();}
-                }catch(Exception ignored){}
-                final String name=label;
+
                 main.post(()->{if(stopped||generation!=token)return;data=forecast;place=name;latitude=lat;longitude=lon;updated=System.currentTimeMillis();status="更新済み";air=null;airUpdated=0;airStatus="取得中…";cache.edit().putString("json",data.toString()).putString("place",place).putLong("updated",updated).putLong("lat",Double.doubleToLongBits(lat)).putLong("lon",Double.doubleToLongBits(lon)).remove("air").remove("airUpdated").apply();changed.run();});
                 try{JSONObject aq=readJson("https://air-quality-api.open-meteo.com/v1/air-quality?latitude="+lat+"&longitude="+lon+"&current=us_aqi,pm2_5,pm10,dust,ozone,nitrogen_dioxide,sulphur_dioxide,carbon_monoxide,aerosol_optical_depth&timezone=auto");if(aq.optJSONObject("current")==null)throw new IOException("No air quality");main.post(()->{if(stopped||generation!=token)return;air=aq;airUpdated=System.currentTimeMillis();airStatus="更新済み";busy=false;cache.edit().putString("air",aq.toString()).putLong("airUpdated",airUpdated).apply();changed.run();});}catch(Exception e){main.post(()->{if(stopped||generation!=token)return;busy=false;airStatus="大気質の取得に失敗";changed.run();});}
             }catch(Exception e){main.post(()->{if(!stopped&&generation==token)fail("天気の更新に失敗しました");});}
