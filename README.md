@@ -13,3 +13,8 @@ Build: JDK 17, Gradle 8.9, Android SDK 35, `gradle :app:assembleDebug`.
 ## v0.4.0
 - Foreground GPS -> Japanese municipality -> JMA area.json hierarchy -> R8 warning JSON. Warning summary on home and detail. Unknown/failed responses are not reported as clear. River flood warnings are not included; use official page.
 - Compact radar hides recognized interactive controls only, preserves attribution/time, opens original interactive radar on tap. DOM diagnostic can be copied for site-specific adjustment; selectors are best effort pending device verification.
+
+## v0.5.1
+- Shared rounded theme-aware PantheonMenu; update action moved into menu, pull down at top of weather page to refresh.
+- JMA compact radar starts at zoom 11. Attempts Leaflet invalidateSize after CSS changes; actual WebView resize fallback and diagnostic log include Leaflet state. Device validation pending.
+- CI requires PANTHEON_SIGNING and verifies APK signature before uploading. No temporary signing fallback.
