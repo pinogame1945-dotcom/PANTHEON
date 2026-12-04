@@ -39,3 +39,8 @@ Build: JDK 17, Gradle 8.9, Android SDK 35, `gradle :app:assembleDebug`.
 - User-authorized Android notification listener records available text from new and currently active notifications in local SQLite. App grouping, chronological list, search, independent unread state, full detail, app launch, manual notification dismissal and history deletion. No automatic rules or cancellation; OS redaction and omitted group summaries apply.
 - Home and module list show only implemented functionality; sample overview, schedule and unfinished module cards hidden. Existing module code retained.
 - Existing persistent signing, weather and clipboard storage retained.
+
+## v0.7.1
+- Ongoing and foreground-service notifications are held only as current in-memory state by notification key, shown via the notification overflow menu. They are removed on cancellation or listener disconnect. No new persistent history or unread counts for these notifications; previously saved v0.7.0 records remain intact.
+- Rich notification text fields and current/historic message bundles are parsed uniformly, with sender, conversation, message time and attachment MIME type when provided. Message fingerprints suppress repeated records within the same conversation scope. Historic messages are initially read. Portable extras are stored as bounded JSON and searchable; unsupported objects/binary attachments are not fetched. Group summaries remain excluded to avoid double-counting.
+- Non-destructive SQLite v1-to-v2 migration. No automation or new permission. Fixed signing retained.
