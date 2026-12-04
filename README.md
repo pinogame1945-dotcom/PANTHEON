@@ -28,3 +28,9 @@ Build: JDK 17, Gradle 8.9, Android SDK 35, `gradle :app:assembleDebug`.
 - Clipboard history in My Modules and Android text share sheet. Local SQLite storage, deduplication, search, pin, copy, full text, share and deletion. Text only; no automatic expiration or item count cap.
 - Android standard clipboard capture while PANTHEON has focus and upon returning to it. This is not a system-wide background recorder on Android 10+. Shizuku-based background capture remains a separate experiment. No clipboard data upload or external storage.
 - Existing weather module unchanged; persistent APK signing retained.
+
+## v0.6.1
+- Clipboard History and Notes tabs. Notes are independent records, with optional title, full body editing, search, and creation. Existing pinned records are copied to notes during a non-destructive SQLite v1-to-v2 migration. Original history stays intact.
+- Two-line body previews; tap opens full content or editor, long press copies body. In-app feedback lasts 700ms; Android system clipboard overlay may still appear independently.
+- Shared PantheonHeader with vector back/menu icons and aligned title spacing, applied to clipboard and weather. Shared PantheonFeedback. Existing memo shortcut opens Notes.
+- Fixed APK signing retained; no backup or background capture changes.
