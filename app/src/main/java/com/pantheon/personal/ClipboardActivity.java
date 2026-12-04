@@ -47,7 +47,7 @@ public final class ClipboardActivity extends Activity {
     private LinearLayout row(){LinearLayout x=new LinearLayout(this);x.setGravity(Gravity.CENTER_VERTICAL);return x;}
     private void add(LinearLayout p,View v,int h){p.addView(v,new LinearLayout.LayoutParams(-1,h<0?h:dp(h)));}
     private void gap(LinearLayout p,int h){add(p,new View(this),h);}
-    @Override public void onCreate(Bundle saved){super.onCreate(saved);if(getIntent().getBooleanExtra("dawn",false)){base=0xff343054;top=0xff7b80c8;}store=ClipboardStore.get(this);clipboard=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);build();if(saved==null)handleShare(getIntent());else{pinnedOnly=saved.getBoolean("pinned");query=saved.getString("query","");search.setText(query);reload();}}
+    @Override public void onCreate(Bundle saved){super.onCreate(saved);if(getIntent().getBooleanExtra("dawn",false)){base=0xff343054;top=0xff7b80c8;}store=ClipboardStore.get(this);clipboard=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);pinnedOnly=getIntent().getBooleanExtra("notes",false);build();if(saved==null)handleShare(getIntent());else{pinnedOnly=saved.getBoolean("pinned");query=saved.getString("query","");search.setText(query);reload();}}
     @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);handleShare(i);}
     @Override protected void onSaveInstanceState(Bundle b){b.putBoolean("pinned",pinnedOnly);b.putString("query",query);super.onSaveInstanceState(b);}
     @Override protected void onResume(){super.onResume();listener=()->{if(hasWindowFocus()&&store.capture(this))reload();};clipboard.addPrimaryClipChangedListener(listener);}
