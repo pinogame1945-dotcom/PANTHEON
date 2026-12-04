@@ -80,7 +80,7 @@ public final class PantheonNotificationListener extends NotificationListenerServ
             String title=first(text(x,Notification.EXTRA_TITLE_BIG),text(x,Notification.EXTRA_TITLE)),conversation=text(x,Notification.EXTRA_CONVERSATION_TITLE),body=body(x),details=metadata(sbn,n,x);
             ArrayList<Msg> msgs=new ArrayList<>();messages(x,Notification.EXTRA_MESSAGES,false,msgs);messages(x,Notification.EXTRA_HISTORIC_MESSAGES,true,msgs);
             if(sbn.isOngoing()||(n.flags&Notification.FLAG_FOREGROUND_SERVICE)!=0){
-                putOngoing(new NotificationStore.Entry(key,pkg,appName(pkg),first(title,conversation),body,time,details));return;
+                putOngoing(new NotificationStore.Entry(key,pkg,appName(pkg),first(title,conversation),body,time,details));final String legacyTitle=first(text(x,Notification.EXTRA_TITLE),text(x,Notification.EXTRA_TITLE_BIG));io.execute(()->{try{NotificationStore.get(this).hideLegacyOngoing(key,legacyTitle);}catch(RuntimeException ignored){}});return;
             }
             removeOngoing(key);
             // Group summaries usually repeat their child notifications; do not count them again.
