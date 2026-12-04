@@ -9,3 +9,7 @@ Build: JDK 17, Gradle 8.9, Android SDK 35, `gradle :app:assembleDebug`.
 - Extended Open-Meteo forecast variables, hourly precipitation, lunar data, and CAMS/Open-Meteo air quality; missing data shown as —. Extended forecast failure falls back to the basic forecast.
 - JMA nowcast displayed in an on-demand WebView, using the most recently fetched rounded device coordinates, with full-screen and external browser options. No custom radar map or background location.
 - Official warning page link only; no automatic warning ingestion, Japanese pollen or independent lifestyle indices.
+
+## v0.4.0
+- Foreground GPS -> Japanese municipality -> JMA area.json hierarchy -> R8 warning JSON. Warning summary on home and detail. Unknown/failed responses are not reported as clear. River flood warnings are not included; use official page.
+- Compact radar hides recognized interactive controls only, preserves attribution/time, opens original interactive radar on tap. DOM diagnostic can be copied for site-specific adjustment; selectors are best effort pending device verification.
