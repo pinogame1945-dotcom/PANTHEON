@@ -44,3 +44,9 @@ Build: JDK 17, Gradle 8.9, Android SDK 35, `gradle :app:assembleDebug`.
 - Ongoing and foreground-service notifications are held only as current in-memory state by notification key, shown via the notification overflow menu. They are removed on cancellation or listener disconnect. No new persistent history or unread counts for these notifications; previously saved v0.7.0 records remain intact.
 - Rich notification text fields and current/historic message bundles are parsed uniformly, with sender, conversation, message time and attachment MIME type when provided. Message fingerprints suppress repeated records within the same conversation scope. Historic messages are initially read. Portable extras are stored as bounded JSON and searchable; unsupported objects/binary attachments are not fetched. Group summaries remain excluded to avoid double-counting.
 - Non-destructive SQLite v1-to-v2 migration. No automation or new permission. Fixed signing retained.
+
+## v0.8.0
+- System analysis module in Home and Modules: Device and Apps tabs. Live battery, RAM, internal storage, network counters/rates, uptime and thermal readings. Local snapshots and 24h battery chart. Optional persisted 15-minute JobScheduler sampling; actual execution may be delayed by Android. No foreground service.
+- App usage access is opt-in via Android settings. Today/7/30/365-day approximate OS usage aggregates, ranking, today's foreground events, last use, and saved notification count. No per-app CPU/RAM, exact screen time, or permanent app-usage archive yet.
+- Ongoing notification separation: non-destructive schema v3 hides historical entries with recorded ongoing/foreground-service flags or legacy key/title matching an active ongoing notification. Unclassifiable old entries remain; no application-wide blacklist. Existing records are not deleted.
+- Fixed signing retained.
