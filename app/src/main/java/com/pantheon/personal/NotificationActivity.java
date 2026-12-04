@@ -81,7 +81,7 @@ public final class NotificationActivity extends Activity {
     private void reload(){
         if(adapter==null)return;seen=NotificationStore.revision.get();lastAllowed=PantheonNotificationListener.allowed(this);lastConnected=PantheonNotificationListener.connected();
         status.setText((!lastAllowed?"通知アクセス：未許可":lastConnected?"通知アクセス：取得中":"通知アクセス：接続待ち")+(unreadOnly?"  ·  未確認のみ":""));
-        permission.setVisibility(lastAllowed?View.GONE:View.VISIBLE);count.setText(store.unread()+" 件");
+        permission.setVisibility(lastAllowed?View.GONE:View.VISIBLE);count.setText(store.unread(pkg)+" 件");
         press(byApp,!chronological?0x30ffffff:0x14000000,16,()->{chronological=false;pkg=null;appName="";limit=100;updateHeader();reload();list.setSelection(0);});
         press(byTime,chronological?0x30ffffff:0x14000000,16,()->{chronological=true;pkg=null;appName="";limit=100;updateHeader();reload();list.setSelection(0);});
         boolean groups=pkg==null&&!chronological;rows.clear();if(groups)rows.addAll(store.groups(query,unreadOnly));else rows.addAll(store.list(pkg,query,unreadOnly,limit));
