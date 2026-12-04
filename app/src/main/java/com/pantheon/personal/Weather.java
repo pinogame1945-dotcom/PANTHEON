@@ -127,7 +127,7 @@ final class Weather {
             ByteArrayOutputStream out=new ByteArrayOutputStream();try(InputStream in=c.getInputStream()){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){out.write(buf,0,n);if(out.size()>4*1024*1024)throw new IOException("Response too large");}}return new JSONObject(new String(out.toByteArray(),StandardCharsets.UTF_8));
         }finally{c.disconnect();}
     }
-    String radarUrl(){String root="https://www.jma.go.jp/bosai/nowc/";if(!allowed()||!Double.isFinite(latitude)||!Double.isFinite(longitude))return root;return root+String.format(Locale.US,"#zoom:12/lat:%.3f/lon:%.3f/colordepth:normal/elements:hrpns",latitude,longitude);}
+    String radarUrl(){String root="https://www.jma.go.jp/bosai/nowc/";if(!allowed()||!Double.isFinite(latitude)||!Double.isFinite(longitude))return root;return root+String.format(Locale.US,"#zoom:11/lat:%.3f/lon:%.3f/colordepth:normal/elements:hrpns",latitude,longitude);}
     double airValue(String key){JSONObject c=air==null?null:air.optJSONObject("current");return c==null?Double.NaN:c.optDouble(key,Double.NaN);}
     String airTime(){return airStatus+(airUpdated==0?"":" · "+new java.text.SimpleDateFormat("MM/dd HH:mm",Locale.JAPAN).format(new Date(airUpdated))+"取得");}
     static String direction(double degrees){if(!Double.isFinite(degrees))return "—";String[] d={"北","北北東","北東","東北東","東","東南東","南東","南南東","南","南南西","南西","西南西","西","西北西","北西","北北西"};return d[(int)Math.floor(((degrees%360+360)%360+11.25)/22.5)%16];}
