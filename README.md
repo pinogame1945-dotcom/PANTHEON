@@ -23,3 +23,8 @@ Build: JDK 17, Gradle 8.9, Android SDK 35, `gradle :app:assembleDebug`.
 - Keep the compact radar WebView attached while weather data changes; remove repeated resize observers and delayed redraw loops. Single initialization with one hidden native resize fallback.
 - Restore detailed weather card immediately below radar; remove its duplicate menu item.
 - Shared menu uses monochrome Canvas line icons rather than platform glyphs/emoji.
+
+## v0.6.0
+- Clipboard history in My Modules and Android text share sheet. Local SQLite storage, deduplication, search, pin, copy, full text, share and deletion. Text only; no automatic expiration or item count cap.
+- Android standard clipboard capture while PANTHEON has focus and upon returning to it. This is not a system-wide background recorder on Android 10+. Shizuku-based background capture remains a separate experiment. No clipboard data upload or external storage.
+- Existing weather module unchanged; persistent APK signing retained.
