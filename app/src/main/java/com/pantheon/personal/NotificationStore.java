@@ -40,7 +40,7 @@ final class NotificationStore extends SQLiteOpenHelper {
         try(Cursor c=getReadableDatabase().query("notices",new String[]{"_id","nkey","pkg","app","substr(title,1,300)","substr(body,1,500)","posted","unread"},where(pkg,unread),args(pkg,q),null,null,"posted DESC,_id DESC",String.valueOf(limit))){while(c.moveToNext())out.add(new Entry(c));}return out;
     }
     synchronized Entry read(long id){try(Cursor c=getReadableDatabase().query("notices",new String[]{"_id","nkey","pkg","app","title","body","posted","unread"},"_id=?",new String[]{String.valueOf(id)},null,null,null)){return c.moveToFirst()?new Entry(c):null;}}
-    synchronized int unread(){try(Cursor c=getReadableDatabase().rawQuery("SELECT count(*) FROM notices WHERE unread=1",null)){return c.moveToFirst()?c.getInt(0):0;}}
+    synchronized int unread(String pkg){try(Cursor c=getReadableDatabase().rawQuery("SELECT count(*) FROM notices WHERE unread=1"+(pkg==null?"":" AND pkg=?"),pkg==null?null:new String[]{pkg})){return c.moveToFirst()?c.getInt(0):0;}}
     synchronized void mark(long id,boolean unread){ContentValues v=new ContentValues();v.put("unread",unread?1:0);getWritableDatabase().update("notices",v,"_id=?",new String[]{String.valueOf(id)});revision.incrementAndGet();}
     synchronized void markAll(String pkg){ContentValues v=new ContentValues();v.put("unread",0);getWritableDatabase().update("notices",v,pkg==null?null:"pkg=?",pkg==null?null:new String[]{pkg});revision.incrementAndGet();}
     synchronized void delete(long id){getWritableDatabase().delete("notices","_id=?",new String[]{String.valueOf(id)});revision.incrementAndGet();}
