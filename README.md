@@ -34,3 +34,8 @@ Build: JDK 17, Gradle 8.9, Android SDK 35, `gradle :app:assembleDebug`.
 - Two-line body previews; tap opens full content or editor, long press copies body. In-app feedback lasts 700ms; Android system clipboard overlay may still appear independently.
 - Shared PantheonHeader with vector back/menu icons and aligned title spacing, applied to clipboard and weather. Shared PantheonFeedback. Existing memo shortcut opens Notes.
 - Fixed APK signing retained; no backup or background capture changes.
+
+## v0.7.0
+- User-authorized Android notification listener records available text from new and currently active notifications in local SQLite. App grouping, chronological list, search, independent unread state, full detail, app launch, manual notification dismissal and history deletion. No automatic rules or cancellation; OS redaction and omitted group summaries apply.
+- Home and module list show only implemented functionality; sample overview, schedule and unfinished module cards hidden. Existing module code retained.
+- Existing persistent signing, weather and clipboard storage retained.
