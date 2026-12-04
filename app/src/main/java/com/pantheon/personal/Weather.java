@@ -26,7 +26,10 @@ final class Weather {
     final Handler main=new Handler(Looper.getMainLooper());
     final SharedPreferences cache;
     final LocationManager manager;
-    JSONObject data;
+    JSONObject data, air;
+    long airUpdated=0;
+    double latitude=Double.NaN, longitude=Double.NaN;
+    String airStatus="未取得";
     String place="現在地", status="位置情報を許可すると天気を表示します";
     long updated=0, lastAttempt=0;
     boolean busy=false, stopped=false;
@@ -37,7 +40,8 @@ final class Weather {
         activity=a;this.changed=changed;
         cache=a.getSharedPreferences("weather",Context.MODE_PRIVATE);
         manager=(LocationManager)a.getSystemService(Context.LOCATION_SERVICE);
-        try{data=new JSONObject(cache.getString("json",""));place=cache.getString("place","現在地");updated=cache.getLong("updated",0);status="保存済み予報";}catch(Exception ignored){}
+        try{data=new JSONObject(cache.getString("json",""));place=cache.getString("place","現在地");updated=cache.getLong("updated",0);status="保存済み予報";latitude=Double.longBitsToDouble(cache.getLong("lat",Double.doubleToLongBits(Double.NaN)));longitude=Double.longBitsToDouble(cache.getLong("lon",Double.doubleToLongBits(Double.NaN)));}catch(Exception ignored){}
+        try{air=new JSONObject(cache.getString("air",""));airUpdated=cache.getLong("airUpdated",0);airStatus="保存済み";}catch(Exception ignored){}
     }
     boolean allowed(){return activity.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED || activity.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED;}
     void permission(){if(!allowed()){activity.requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},REQUEST);}else refresh(true);}
@@ -78,7 +82,6 @@ final class Weather {
     void fetch(Location loc,int token){
         status="天気を更新中…";changed.run();
         new Thread(()->{
-            HttpURLConnection conn=null;
             try{
                 double lat=Math.round(loc.getLatitude()*1000)/1000.0,lon=Math.round(loc.getLongitude()*1000)/1000.0;
                 String url="https://api.open-meteo.com/v1/forecast?latitude="+lat+"&longitude="+lon
@@ -86,23 +89,36 @@ final class Weather {
                     +"&hourly=temperature_2m,weather_code,is_day,precipitation_probability,precipitation"
                     +"&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max"
                     +"&timezone=auto&forecast_days=10&wind_speed_unit=ms";
-                conn=(HttpURLConnection)new URL(url).openConnection();conn.setConnectTimeout(10000);conn.setReadTimeout(15000);
-                if(conn.getResponseCode()!=200)throw new IOException("HTTP "+conn.getResponseCode());
-                ByteArrayOutputStream out=new ByteArrayOutputStream();
-                try(InputStream in=conn.getInputStream()){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);}
-                JSONObject result=new JSONObject(new String(out.toByteArray(),StandardCharsets.UTF_8));
+                JSONObject result;
+                try{
+                    String extended=url.replace("&hourly=",",cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,visibility,dew_point_2m,wet_bulb_temperature_2m,wind_gusts_10m,pressure_msl,snow_depth,snowfall,rain,showers,uv_index,cape,shortwave_radiation&hourly=")
+                        .replace("&timezone=",",precipitation_sum,precipitation_hours,sunshine_duration,daylight_duration,wind_gusts_10m_max,snowfall_sum,rain_sum,moonrise,moonset,moon_phase&timezone=");
+                    result=readJson(extended);
+                }catch(Exception extendedError){result=readJson(url);}
                 if(result.optJSONObject("current")==null||result.optJSONObject("hourly")==null||result.optJSONObject("daily")==null)throw new IOException("Incomplete forecast");
+                final JSONObject forecast=result;
                 String label="現在地";
                 try{
                     List<Address> addresses=new Geocoder(activity,Locale.JAPAN).getFromLocation(lat,lon,1);
                     if(addresses!=null&&!addresses.isEmpty()){Address a=addresses.get(0);String locality=a.getLocality(),sub=a.getSubLocality();if(sub!=null&&!sub.isEmpty())label=sub;else if(locality!=null&&!locality.isEmpty())label=locality;else if(a.getAdminArea()!=null)label=a.getAdminArea();}
                 }catch(Exception ignored){}
                 final String name=label;
-                main.post(()->{if(stopped||generation!=token)return;data=result;place=name;updated=System.currentTimeMillis();busy=false;status="更新済み";cache.edit().putString("json",data.toString()).putString("place",place).putLong("updated",updated).apply();changed.run();});
+                main.post(()->{if(stopped||generation!=token)return;data=forecast;place=name;latitude=lat;longitude=lon;updated=System.currentTimeMillis();status="更新済み";air=null;airUpdated=0;airStatus="取得中…";cache.edit().putString("json",data.toString()).putString("place",place).putLong("updated",updated).putLong("lat",Double.doubleToLongBits(lat)).putLong("lon",Double.doubleToLongBits(lon)).remove("air").remove("airUpdated").apply();changed.run();});
+                try{JSONObject aq=readJson("https://air-quality-api.open-meteo.com/v1/air-quality?latitude="+lat+"&longitude="+lon+"&current=us_aqi,pm2_5,pm10,dust,ozone,nitrogen_dioxide,sulphur_dioxide,carbon_monoxide,aerosol_optical_depth&timezone=auto");if(aq.optJSONObject("current")==null)throw new IOException("No air quality");main.post(()->{if(stopped||generation!=token)return;air=aq;airUpdated=System.currentTimeMillis();airStatus="更新済み";busy=false;cache.edit().putString("air",aq.toString()).putLong("airUpdated",airUpdated).apply();changed.run();});}catch(Exception e){main.post(()->{if(stopped||generation!=token)return;busy=false;airStatus="大気質の取得に失敗";changed.run();});}
             }catch(Exception e){main.post(()->{if(!stopped&&generation==token)fail("天気の更新に失敗しました");});}
-            finally{if(conn!=null)conn.disconnect();}
         },"weather-fetch").start();
     }
+    static JSONObject readJson(String url)throws Exception{
+        HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
+        try{c.setConnectTimeout(10000);c.setReadTimeout(15000);if(c.getResponseCode()!=200)throw new IOException("HTTP "+c.getResponseCode());
+            ByteArrayOutputStream out=new ByteArrayOutputStream();try(InputStream in=c.getInputStream()){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){out.write(buf,0,n);if(out.size()>4*1024*1024)throw new IOException("Response too large");}}return new JSONObject(new String(out.toByteArray(),StandardCharsets.UTF_8));
+        }finally{c.disconnect();}
+    }
+    String radarUrl(){String root="https://www.jma.go.jp/bosai/nowc/";if(!allowed()||!Double.isFinite(latitude)||!Double.isFinite(longitude))return root;return root+String.format(Locale.US,"#zoom:12/lat:%.3f/lon:%.3f/colordepth:normal/elements:hrpns",latitude,longitude);}
+    double airValue(String key){JSONObject c=air==null?null:air.optJSONObject("current");return c==null?Double.NaN:c.optDouble(key,Double.NaN);}
+    String airTime(){return airStatus+(airUpdated==0?"":" · "+new java.text.SimpleDateFormat("MM/dd HH:mm",Locale.JAPAN).format(new Date(airUpdated))+"取得");}
+    static String direction(double degrees){if(!Double.isFinite(degrees))return "—";String[] d={"北","北北東","北東","東北東","東","東南東","南東","南南東","南","南南西","南西","西南西","西","西北西","北西","北北西"};return d[(int)Math.floor(((degrees%360+360)%360+11.25)/22.5)%16];}
+    static String duration(double seconds){if(!Double.isFinite(seconds))return "—";long m=Math.round(seconds/60);return (m/60)+"時間"+(m%60)+"分";}
     JSONObject section(String s){JSONObject o=data==null?null:data.optJSONObject(s);return o==null?new JSONObject():o;}
     String text(String key){return section("current").optString(key,"");}
     double current(String key){return section("current").optDouble(key,Double.NaN);}
