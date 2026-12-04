@@ -22,6 +22,10 @@ public class MainActivity extends Activity {
     private LinearLayout shell,body,nav;
     private ScrollView scroll;
     private Weather weather;
+    private android.content.ClipboardManager localClipboard;
+    private android.content.ClipboardManager.OnPrimaryClipChangedListener localClipListener;
+    private void openClipboard(){android.content.Intent i=new android.content.Intent(this,ClipboardActivity.class);i.putExtra("dawn",dawn);startActivity(i);}
+    @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(focus)getWindow().getDecorView().postDelayed(()->{if(hasWindowFocus()&&!isFinishing()&&!isDestroyed())ClipboardStore.get(this).capture(this);},150);}
     private boolean weatherPage=false;
     private android.webkit.WebView radarView;
     private String radarLoadedUrl="";
@@ -35,8 +39,8 @@ public class MainActivity extends Activity {
     private final Runnable periodic=new Runnable(){public void run(){if(weather!=null)weather.refresh(false);refreshHandler.postDelayed(this,300000);}};
     private void weatherChanged(){if(isFinishing()||isDestroyed())return;if(activeMenu!=null&&activeMenu.isShowing()){deferredWeatherChange=true;return;}if(weatherPage){refreshHandler.removeCallbacks(weatherUiUpdate);refreshHandler.postDelayed(weatherUiUpdate,180);}else if(page==0&&module<0){int y=scroll==null?0:scroll.getScrollY();render();scroll.post(()->scroll.scrollTo(0,y));}}
     private void openWeather(){weatherPage=true;render();if(weather.allowed())weather.refresh(false);else weather.permission();}
-    @Override protected void onResume(){super.onResume();if(radarView!=null)radarView.onResume();weather.resume();refreshHandler.postDelayed(periodic,300000);if(!weather.allowed()&&!getPreferences(MODE_PRIVATE).getBoolean("askedLocation",false)){getPreferences(MODE_PRIVATE).edit().putBoolean("askedLocation",true).apply();weather.permission();}}
-    @Override protected void onPause(){refreshHandler.removeCallbacks(periodic);if(radarView!=null)radarView.onPause();weather.pause();super.onPause();}
+    @Override protected void onResume(){super.onResume();localClipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);localClipListener=()->{if(hasWindowFocus())ClipboardStore.get(this).capture(this);};localClipboard.addPrimaryClipChangedListener(localClipListener);if(radarView!=null)radarView.onResume();weather.resume();refreshHandler.postDelayed(periodic,300000);if(!weather.allowed()&&!getPreferences(MODE_PRIVATE).getBoolean("askedLocation",false)){getPreferences(MODE_PRIVATE).edit().putBoolean("askedLocation",true).apply();weather.permission();}}
+    @Override protected void onPause(){refreshHandler.removeCallbacks(periodic);if(radarView!=null)radarView.onPause();weather.pause();if(localClipboard!=null&&localClipListener!=null){localClipboard.removePrimaryClipChangedListener(localClipListener);localClipListener=null;}super.onPause();}
     @Override public void onRequestPermissionsResult(int req,String[] p,int[] grants){super.onRequestPermissionsResult(req,p,grants);if(req==Weather.REQUEST){if(weather.allowed())weather.refresh(true);else{weather.status="位置情報が許可されていません";weatherChanged();}}}
     private int base(){return dawn?0xff343054:0xff102c60;}
     private int top(){return dawn?0xff7b80c8:0xff4f5de7;}
@@ -91,12 +95,13 @@ public class MainActivity extends Activity {
         LinearLayout stats=row();stat(stats,weather.temp(),weather.condition());stat(stats,"3","予定");stat(stats,"2","重要メール");add(c,stats,-2);if(weather.data!=null){space(c,8);add(c,txt(weather.timeLabel(),11,muted,false),-2);}
         space(body,8);heading(body,"今日の予定","");
         LinearLayout schedule=card(body);line(schedule,"18:30","トレーニング","胸・三頭");space(schedule,14);line(schedule,"20:00","夕食","プライベート");space(schedule,14);line(schedule,"22:00","開発・研究","PANTHEON");clickable(schedule,0x25000000,24,()->open(5));
-        space(body,8);heading(body,"マイモジュール","");for(int i=0;i<4;i++)moduleCard(body,i);
+        space(body,8);heading(body,"マイモジュール","");clipboardModule(body);for(int i=0;i<4;i++)moduleCard(body,i);
         TextView more=txt("すべての機能を見る  ›",15,white,true);more.setGravity(Gravity.CENTER);add(body,more,52);clickable(more,0x16000000,20,()->{page=1;render();});
     }
     private void stat(LinearLayout parent,String number,String label){LinearLayout c=column();add(c,txt(number,29,white,true),-2);space(c,5);add(c,txt(label,12,muted,false),-2);weight(parent,c);}
     private void line(LinearLayout p,String time,String name,String sub){LinearLayout r=row();TextView t=txt(time,15,muted,true);r.addView(t,new LinearLayout.LayoutParams(dp(65),-2));LinearLayout x=column();add(x,txt(name,17,white,true),-2);space(x,5);add(x,txt(sub,13,muted,false),-2);weight(r,x);add(p,r,-2);}
-    private void modules(){heading(body,"マイモジュール","");LinearLayout w=card(body);heading(w,"天気","現在地・時間別・10日間予報");clickable(w,0x25000000,24,this::openWeather);for(int i=0;i<names.length;i++)moduleCard(body,i);}
+    private void modules(){heading(body,"マイモジュール","");LinearLayout w=card(body);heading(w,"天気","現在地・時間別・10日間予報");clickable(w,0x25000000,24,this::openWeather);clipboardModule(body);for(int i=0;i<names.length;i++)moduleCard(body,i);}
+    private void clipboardModule(LinearLayout parent){LinearLayout c=card(parent),r=row();TextView icon=txt("C",22,0xffb8dfed,true);icon.setGravity(Gravity.CENTER);icon.setBackground(rounded(0x18ffffff,16));r.addView(icon,new LinearLayout.LayoutParams(dp(48),dp(48)));LinearLayout words=column();words.setPadding(dp(14),0,dp(4),0);add(words,txt("クリップボード",18,white,true),-2);space(words,5);add(words,txt("コピー履歴・検索・固定",12,muted,false),-2);weight(r,words);r.addView(txt("›",27,muted,false));add(c,r,-2);clickable(c,0x25000000,24,this::openClipboard);}
     private void moduleCard(LinearLayout parent,int i){LinearLayout c=card(parent),r=row();TextView icon=txt(icons[i],22,accents[i],true);icon.setGravity(Gravity.CENTER);icon.setBackground(rounded(0x18ffffff,16));r.addView(icon,new LinearLayout.LayoutParams(dp(48),dp(48)));LinearLayout words=column();words.setPadding(dp(14),0,dp(4),0);add(words,txt(names[i],18,white,true),-2);space(words,5);add(words,txt(descriptions[i],12,muted,false),-2);weight(r,words);TextView arrow=txt("›",27,muted,false);r.addView(arrow);add(c,r,-2);clickable(c,0x25000000,24,()->open(i));}
     private void detail(){
         heading(body,"概要","サンプル画面 · 実データ未接続");
