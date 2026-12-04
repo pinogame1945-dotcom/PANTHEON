@@ -18,3 +18,8 @@ Build: JDK 17, Gradle 8.9, Android SDK 35, `gradle :app:assembleDebug`.
 - Shared rounded theme-aware PantheonMenu; update action moved into menu, pull down at top of weather page to refresh.
 - JMA compact radar starts at zoom 11. Attempts Leaflet invalidateSize after CSS changes; actual WebView resize fallback and diagnostic log include Leaflet state. Device validation pending.
 - CI requires PANTHEON_SIGNING and verifies APK signature before uploading. No temporary signing fallback.
+
+## v0.5.2
+- Keep the compact radar WebView attached while weather data changes; remove repeated resize observers and delayed redraw loops. Single initialization with one hidden native resize fallback.
+- Restore detailed weather card immediately below radar; remove its duplicate menu item.
+- Shared menu uses monochrome Canvas line icons rather than platform glyphs/emoji.
