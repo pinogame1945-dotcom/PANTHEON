@@ -64,6 +64,8 @@ final class PantheonMenu {
                 case "external":path(c,13,4,20,4,20,11);line(c,20,4,10,14);path(c,9,5,4,5,4,20,19,20,19,15);break;
                 case "fullscreen":path(c,4,9,4,4,9,4);path(c,15,4,20,4,20,9);path(c,20,15,20,20,15,20);path(c,9,20,4,20,4,15);break;
                 case "copy":c.drawRoundRect(8,7,20,21,2,2,p);path(c,15,4,4,4,4,17);break;
+                case "plus":line(c,12,4,12,20);line(c,4,12,20,12);break;
+                case "edit":path(c,4,16,16,4,20,8,8,20,4,20,4,16);line(c,14,6,18,10);break;
                 case "pin":path(c,8,4,16,4,15,10,19,14,19,16,5,16,5,14,9,10,8,4);line(c,12,16,12,22);break;
                 case "trash":line(c,3,6,21,6);path(c,6,6,7,21,17,21,18,6);path(c,9,6,9,3,15,3,15,6);line(c,10,10,10,17);line(c,14,10,14,17);break;
                 default:c.drawCircle(12,12,9,p);line(c,12,11,12,17);c.drawCircle(12,7,0.6f,p);break;
