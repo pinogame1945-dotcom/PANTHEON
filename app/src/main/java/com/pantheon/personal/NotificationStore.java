@@ -28,7 +28,7 @@ final class NotificationStore extends SQLiteOpenHelper {
     }
     synchronized void save(String fingerprint,String key,String pkg,String app,String title,String body,long time,long sourceTime,String details,boolean unread){
         ContentValues v=new ContentValues();v.put("fingerprint",fingerprint);v.put("nkey",key);v.put("pkg",pkg);v.put("app",app);v.put("title",title);v.put("body",body);v.put("posted",time);v.put("source_posted",sourceTime);v.put("details",details);v.put("unread",unread?1:0);
-        SQLiteDatabase db=getWritableDatabase();if(db.insertWithOnConflict("notices",null,v,SQLiteDatabase.CONFLICT_IGNORE)!=-1)revision.incrementAndGet();else{ContentValues patch=new ContentValues();patch.put("details",details);patch.put("source_posted",sourceTime);if(db.update("notices",patch,"fingerprint=? AND (details<>? OR source_posted<>?)",new String[]{fingerprint,details,Long.toString(sourceTime)})>0)revision.incrementAndGet();}
+        SQLiteDatabase db=getWritableDatabase();if(db.insertWithOnConflict("notices",null,v,SQLiteDatabase.CONFLICT_IGNORE)!=-1)revision.incrementAndGet();else{ContentValues patch=new ContentValues();patch.put("details",details);if(db.update("notices",patch,"fingerprint=? AND details=''",new String[]{fingerprint})>0)revision.incrementAndGet();}
     }
     private String where(String pkg,boolean unread){return (pkg!=null?"pkg=? AND ":"")+(unread?"unread=1 AND ":"")+"(instr(lower(app),lower(?))>0 OR instr(lower(title),lower(?))>0 OR instr(lower(body),lower(?))>0 OR instr(lower(details),lower(?))>0)";}
     private String[] args(String pkg,String q){return pkg==null?new String[]{q,q,q,q}:new String[]{pkg,q,q,q,q};}
