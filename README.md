@@ -50,3 +50,9 @@ Build: JDK 17, Gradle 8.9, Android SDK 35, `gradle :app:assembleDebug`.
 - App usage access is opt-in via Android settings. Today/7/30/365-day approximate OS usage aggregates, ranking, today's foreground events, last use, and saved notification count. No per-app CPU/RAM, exact screen time, or permanent app-usage archive yet.
 - Ongoing notification separation: non-destructive schema v3 hides historical entries with recorded ongoing/foreground-service flags or legacy key/title matching an active ongoing notification. Unclassifiable old entries remain; no application-wide blacklist. Existing records are not deleted.
 - Fixed signing retained.
+
+## v0.9.0
+- NEXUS module in Home and Modules. Send arbitrary questions to the existing NEXUS Sites API and display asynchronous ChatGPT answers with event delivery status. No site changes.
+- Both bearer tokens are entered in the app and encrypted using an Android Keystore AES-GCM key. No bundled secrets or browser cookies. HTTPS redirects disabled; tokens sent only to the fixed NEXUS host.
+- Local SQLite history; request ID and exact prompt are persisted before POST. Retry an unconfirmed POST with the same ID and prompt. After receiving a job ID, foreground GET polling every 3 seconds; resume when reopening. No background polling or automatic resubmission.
+- Existing modules and persistent APK signing retained. Live Android API verification requires owner-provided tokens.
