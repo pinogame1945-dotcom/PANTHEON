@@ -3,3 +3,9 @@
 v0.2.0: local weather dashboard and detail screen. Tap the large weather summary to open hourly and 10-day forecasts, sunrise/sunset and current metrics. Foreground location permission only; coordinates rounded to 0.001 degrees and sent to Open-Meteo over HTTPS. Cached forecast carries its fetch time. Updates on foreground entry (5 minute throttle) and every 5 minutes in foreground. Other modules remain mock data. Weather alerts and radar are not implemented. Source: https://open-meteo.com/ .
 
 Build: JDK 17, Gradle 8.9, Android SDK 35, `gradle :app:assembleDebug`.
+
+## v0.3.0
+- Temperature range bars use full opacity and show the shared scale; wind direction uses Japanese 16-point compass.
+- Extended Open-Meteo forecast variables, hourly precipitation, lunar data, and CAMS/Open-Meteo air quality; missing data shown as —. Extended forecast failure falls back to the basic forecast.
+- JMA nowcast displayed in an on-demand WebView, using the most recently fetched rounded device coordinates, with full-screen and external browser options. No custom radar map or background location.
+- Official warning page link only; no automatic warning ingestion, Japanese pollen or independent lifestyle indices.
