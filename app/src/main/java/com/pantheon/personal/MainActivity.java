@@ -48,7 +48,7 @@ public class MainActivity extends Activity {
     private int middle(){return dawn?0xffc98ea7:0xff8d87e8;}
     private int white=0xfff7f8ff, muted=0xffd2d9ec;
     private int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
-    @Override public void onCreate(Bundle b){super.onCreate(b); weather=new Weather(this,this::weatherChanged); if(b!=null){dawn=b.getBoolean("dawn");page=b.getInt("page");module=b.getInt("module",-1);weatherPage=b.getBoolean("weatherPage");} render();}
+    @Override public void onCreate(Bundle b){super.onCreate(b); weather=new Weather(this,this::weatherChanged); if(b!=null){dawn=b.getBoolean("dawn");page=b.getInt("page");module=-1;weatherPage=b.getBoolean("weatherPage");} render();}
     @Override public void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putBoolean("dawn",dawn);b.putInt("page",page);b.putInt("module",module);b.putBoolean("weatherPage",weatherPage);}
     @Override public void onBackPressed(){if(weatherPage){weatherPage=false;render();}else if(module>=0){module=-1;render();}else if(page!=0){page=0;render();}else super.onBackPressed();}
     private GradientDrawable rounded(int color,float r){GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(dp(r));return g;}
@@ -85,23 +85,21 @@ public class MainActivity extends Activity {
             add(weatherHero,txt(weather.data==null?"タップして現在地の天気を取得":weather.highLow()+"  ·  体感 "+Weather.fmt(weather.current("apparent_temperature"),"°"),14,white,false),-2);
             addHeroWarning(hero);weatherHero.setContentDescription("現在地の天気詳細を開く");weatherHero.setOnClickListener(v->openWeather());weatherHero.setFocusable(true);
         }
-        else {add(header,txt("すべての機能",34,white,true),-2);space(header,8);add(header,txt("ひとつの場所に、必要なものを。",15,white,false),-2);}
+        else {add(header,txt("すべての機能",34,white,true),-2);}
         body=column();body.setPadding(dp(16),0,dp(16),dp(18));add(content,body,-2);
         if(module>=0)detail();else if(page==0){home();}else modules();
         navigation();
     }
     private void open(int i){if(i==7){openClipboard(true);return;}module=i;render();}
-    private void home(){
-        LinearLayout c=card(body);heading(c,"今日の概要","デザイン確認用 · サンプル");
-        LinearLayout stats=row();stat(stats,weather.temp(),weather.condition());stat(stats,"3","予定");stat(stats,"2","重要メール");add(c,stats,-2);if(weather.data!=null){space(c,8);add(c,txt(weather.timeLabel(),11,muted,false),-2);}
-        space(body,8);heading(body,"今日の予定","");
-        LinearLayout schedule=card(body);line(schedule,"18:30","トレーニング","胸・三頭");space(schedule,14);line(schedule,"20:00","夕食","プライベート");space(schedule,14);line(schedule,"22:00","開発・研究","PANTHEON");clickable(schedule,0x25000000,24,()->open(5));
-        space(body,8);heading(body,"マイモジュール","");clipboardModule(body);for(int i=0;i<4;i++)moduleCard(body,i);
-        TextView more=txt("すべての機能を見る  ›",15,white,true);more.setGravity(Gravity.CENTER);add(body,more,52);clickable(more,0x16000000,20,()->{page=1;render();});
+    private void home(){space(body,8);heading(body,"マイモジュール","");clipboardModule(body);notificationModule(body);}
+    private void openNotifications(){android.content.Intent i=new android.content.Intent(this,NotificationActivity.class);i.putExtra("dawn",dawn);startActivity(i);}
+    private void notificationModule(LinearLayout parent){
+        LinearLayout c=card(parent),r=row();TextView icon=txt("N",22,0xffe9cb9c,true);icon.setGravity(Gravity.CENTER);icon.setBackground(rounded(0x18ffffff,16));r.addView(icon,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        LinearLayout words=column();words.setPadding(dp(14),0,dp(4),0);add(words,txt("通知管理",18,white,true),-2);space(words,5);add(words,txt("通知履歴・アプリ別・検索",12,muted,false),-2);weight(r,words);r.addView(txt("›",27,muted,false));add(c,r,-2);clickable(c,0x25000000,24,this::openNotifications);
     }
     private void stat(LinearLayout parent,String number,String label){LinearLayout c=column();add(c,txt(number,29,white,true),-2);space(c,5);add(c,txt(label,12,muted,false),-2);weight(parent,c);}
     private void line(LinearLayout p,String time,String name,String sub){LinearLayout r=row();TextView t=txt(time,15,muted,true);r.addView(t,new LinearLayout.LayoutParams(dp(65),-2));LinearLayout x=column();add(x,txt(name,17,white,true),-2);space(x,5);add(x,txt(sub,13,muted,false),-2);weight(r,x);add(p,r,-2);}
-    private void modules(){heading(body,"マイモジュール","");LinearLayout w=card(body);heading(w,"天気","現在地・時間別・10日間予報");clickable(w,0x25000000,24,this::openWeather);clipboardModule(body);for(int i=0;i<names.length;i++)moduleCard(body,i);}
+    private void modules(){heading(body,"マイモジュール","");LinearLayout w=card(body);heading(w,"天気","現在地・時間別・10日間予報");clickable(w,0x25000000,24,this::openWeather);clipboardModule(body);notificationModule(body);}
     private void clipboardModule(LinearLayout parent){LinearLayout c=card(parent),r=row();TextView icon=txt("C",22,0xffb8dfed,true);icon.setGravity(Gravity.CENTER);icon.setBackground(rounded(0x18ffffff,16));r.addView(icon,new LinearLayout.LayoutParams(dp(48),dp(48)));LinearLayout words=column();words.setPadding(dp(14),0,dp(4),0);add(words,txt("クリップボード",18,white,true),-2);space(words,5);add(words,txt("コピー履歴・メモ・検索",12,muted,false),-2);weight(r,words);r.addView(txt("›",27,muted,false));add(c,r,-2);clickable(c,0x25000000,24,this::openClipboard);}
     private void moduleCard(LinearLayout parent,int i){LinearLayout c=card(parent),r=row();TextView icon=txt(icons[i],22,accents[i],true);icon.setGravity(Gravity.CENTER);icon.setBackground(rounded(0x18ffffff,16));r.addView(icon,new LinearLayout.LayoutParams(dp(48),dp(48)));LinearLayout words=column();words.setPadding(dp(14),0,dp(4),0);add(words,txt(names[i],18,white,true),-2);space(words,5);add(words,txt(descriptions[i],12,muted,false),-2);weight(r,words);TextView arrow=txt("›",27,muted,false);r.addView(arrow);add(c,r,-2);clickable(c,0x25000000,24,()->open(i));}
     private void detail(){
