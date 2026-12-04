@@ -28,9 +28,7 @@ jobs:
           import os, json, base64
           bundle = os.environ.get("SIGNING_BUNDLE", "").strip()
           if not bundle:
-              print("::warning::PANTHEON_SIGNING is not configured. This APK uses temporary debug signing.")
-              with open(os.environ["GITHUB_ENV"], "a") as f:
-                  f.write("APK_ARTIFACT=PANTHEON-v0.5.0-temporary-debug\n")
+              raise SystemExit("PANTHEON_SIGNING is not configured; refusing temporary signature")
           else:
               value = json.loads(bundle)
               password = value["password"]
@@ -42,7 +40,7 @@ jobs:
               with open(os.environ["GITHUB_ENV"], "a") as f:
                   f.write("PANTHEON_KEYSTORE_PATH=" + path + "\n")
                   f.write("PANTHEON_KEYSTORE_PASSWORD=" + password + "\n")
-                  f.write("APK_ARTIFACT=PANTHEON-v0.5.0-signed\n")
+                  f.write("APK_ARTIFACT=PANTHEON-v0.5.1-signed\n")
           PY
       - name: Build APK
         run: gradle --no-daemon :app:assembleDebug
