@@ -17,12 +17,42 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+          cache-disabled: true
       - name: Check preinstalled Android SDK
         run: ls "$ANDROID_HOME/platforms" && ls "$ANDROID_HOME/build-tools"
-      - name: Build debug APK
+      - name: Prepare persistent signing key
+        env:
+          SIGNING_BUNDLE: ${{ secrets.PANTHEON_SIGNING }}
+        run: |
+          python3 - <<'PY'
+          import os, json, base64
+          bundle = os.environ.get("SIGNING_BUNDLE", "").strip()
+          if not bundle:
+              print("::warning::PANTHEON_SIGNING is not configured. This APK uses temporary debug signing.")
+              with open(os.environ["GITHUB_ENV"], "a") as f:
+                  f.write("APK_ARTIFACT=PANTHEON-v0.5.0-temporary-debug\n")
+          else:
+              value = json.loads(bundle)
+              password = value["password"]
+              print("::add-mask::" + password)
+              path = os.path.join(os.environ["RUNNER_TEMP"], "pantheon-signing.p12")
+              fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+              with os.fdopen(fd, "wb") as f:
+                  f.write(base64.b64decode(value["keystore"], validate=True))
+              with open(os.environ["GITHUB_ENV"], "a") as f:
+                  f.write("PANTHEON_KEYSTORE_PATH=" + path + "\n")
+                  f.write("PANTHEON_KEYSTORE_PASSWORD=" + password + "\n")
+                  f.write("APK_ARTIFACT=PANTHEON-v0.5.0-signed\n")
+          PY
+      - name: Build APK
         run: gradle --no-daemon :app:assembleDebug
+      - name: Verify APK signature
+        run: "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: PANTHEON-v0.4.1-debug
+          name: ${{ env.APK_ARTIFACT }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+      - name: Remove signing material
+        if: always()
+        run: rm -f "$RUNNER_TEMP/pantheon-signing.p12"
