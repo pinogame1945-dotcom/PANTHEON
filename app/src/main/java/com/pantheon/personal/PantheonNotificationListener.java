@@ -93,7 +93,7 @@ public final class PantheonNotificationListener extends NotificationListenerServ
                 if(!msgs.isEmpty()){
                     String scope=first(shortcut,key);HashSet<String> seen=new HashSet<>();
                     for(Msg m:msgs){
-                        String fp=hash("message-v2\n"+pkg+"\n"+scope+"\n"+m.identity+"\n"+m.time+"\n"+m.body+"\n"+m.mime+"\n"+m.uri);
+                        String fp=hash("message-v2\n"+pkg+"\n"+scope+"\n"+m.identity+"\n"+(m.time>0?m.time:time)+"\n"+m.body+"\n"+m.mime+"\n"+m.uri);
                         if(!seen.add(fp))continue;
                         String mt=first(c,t);if(!m.sender.isEmpty()&&!mt.equals(m.sender))mt=mt.isEmpty()?m.sender:mt+" · "+m.sender;
                         String mb=m.body;if(!m.mime.isEmpty())mb+=(mb.isEmpty()?"":"\n")+"[添付: "+m.mime+"]";
