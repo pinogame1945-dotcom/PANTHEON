@@ -56,3 +56,8 @@ Build: JDK 17, Gradle 8.9, Android SDK 35, `gradle :app:assembleDebug`.
 - Both bearer tokens are entered in the app and encrypted using an Android Keystore AES-GCM key. No bundled secrets or browser cookies. HTTPS redirects disabled; tokens sent only to the fixed NEXUS host.
 - Local SQLite history; request ID and exact prompt are persisted before POST. Retry an unconfirmed POST with the same ID and prompt. After receiving a job ID, foreground GET polling every 3 seconds; resume when reopening. No background polling or automatic resubmission.
 - Existing modules and persistent APK signing retained. Live Android API verification requires owner-provided tokens.
+
+## v0.10.0
+- NEXUS becomes a chronological chat with separate user/ChatGPT bubbles, projects and multiple named threads. Create and rename projects/threads; no destructive actions. Existing jobs migrate non-destructively into the default General project and NEXUS history thread. Existing credentials and signature are unchanged.
+- Recent completed turns from the selected thread only are included in the next prompt within the 16,000 UTF-16 unit API limit. Older turns may be omitted or excerpted; full local history remains. Each exact outgoing payload and request ID is persisted before POST; retry uses the same ID and payload. One unresolved send per thread; foreground polling checks all known pending jobs, including other threads. No idle HTTP polling.
+- No Sites/API changes. Muse integration, multi-AI mode and background relay are deferred to a later version. Device verification of migration and conversation context is pending.
