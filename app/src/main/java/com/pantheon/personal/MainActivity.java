@@ -27,7 +27,7 @@ public class MainActivity extends Activity {
     private final Runnable periodic=new Runnable(){public void run(){if(weather!=null)weather.refresh(false);refreshHandler.postDelayed(this,300000);}};
     private void weatherChanged(){if(isFinishing()||isDestroyed())return;if(weatherPage||(page==0&&module<0)){int y=scroll==null?0:scroll.getScrollY();render();scroll.post(()->scroll.scrollTo(0,y));}}
     private void openWeather(){weatherPage=true;render();if(weather.allowed())weather.refresh(false);else weather.permission();}
-    @Override protected void onResume(){super.onResume();weather.resume();refreshHandler.postDelayed(periodic,300000);}
+    @Override protected void onResume(){super.onResume();weather.resume();refreshHandler.postDelayed(periodic,300000);if(!weather.allowed()&&!getPreferences(MODE_PRIVATE).getBoolean("askedLocation",false)){getPreferences(MODE_PRIVATE).edit().putBoolean("askedLocation",true).apply();weather.permission();}}
     @Override protected void onPause(){refreshHandler.removeCallbacks(periodic);weather.pause();super.onPause();}
     @Override public void onRequestPermissionsResult(int req,String[] p,int[] grants){super.onRequestPermissionsResult(req,p,grants);if(req==Weather.REQUEST){if(weather.allowed())weather.refresh(true);else{weather.status="位置情報が許可されていません";weatherChanged();}}}
     private int base(){return dawn?0xff343054:0xff102c60;}
