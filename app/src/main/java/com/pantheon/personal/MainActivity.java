@@ -24,7 +24,8 @@ public class MainActivity extends Activity {
     private Weather weather;
     private android.content.ClipboardManager localClipboard;
     private android.content.ClipboardManager.OnPrimaryClipChangedListener localClipListener;
-    private void openClipboard(){android.content.Intent i=new android.content.Intent(this,ClipboardActivity.class);i.putExtra("dawn",dawn);startActivity(i);}
+    private void openClipboard(){openClipboard(false);}
+    private void openClipboard(boolean notes){android.content.Intent i=new android.content.Intent(this,ClipboardActivity.class);i.putExtra("dawn",dawn);i.putExtra("notes",notes);startActivity(i);}
     @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(focus)getWindow().getDecorView().postDelayed(()->{if(hasWindowFocus()&&!isFinishing()&&!isDestroyed())ClipboardStore.get(this).capture(this);},150);}
     private boolean weatherPage=false;
     private android.webkit.WebView radarView;
@@ -89,7 +90,7 @@ public class MainActivity extends Activity {
         if(module>=0)detail();else if(page==0){home();}else modules();
         navigation();
     }
-    private void open(int i){module=i;render();}
+    private void open(int i){if(i==7){openClipboard(true);return;}module=i;render();}
     private void home(){
         LinearLayout c=card(body);heading(c,"今日の概要","デザイン確認用 · サンプル");
         LinearLayout stats=row();stat(stats,weather.temp(),weather.condition());stat(stats,"3","予定");stat(stats,"2","重要メール");add(c,stats,-2);if(weather.data!=null){space(c,8);add(c,txt(weather.timeLabel(),11,muted,false),-2);}
@@ -101,7 +102,7 @@ public class MainActivity extends Activity {
     private void stat(LinearLayout parent,String number,String label){LinearLayout c=column();add(c,txt(number,29,white,true),-2);space(c,5);add(c,txt(label,12,muted,false),-2);weight(parent,c);}
     private void line(LinearLayout p,String time,String name,String sub){LinearLayout r=row();TextView t=txt(time,15,muted,true);r.addView(t,new LinearLayout.LayoutParams(dp(65),-2));LinearLayout x=column();add(x,txt(name,17,white,true),-2);space(x,5);add(x,txt(sub,13,muted,false),-2);weight(r,x);add(p,r,-2);}
     private void modules(){heading(body,"マイモジュール","");LinearLayout w=card(body);heading(w,"天気","現在地・時間別・10日間予報");clickable(w,0x25000000,24,this::openWeather);clipboardModule(body);for(int i=0;i<names.length;i++)moduleCard(body,i);}
-    private void clipboardModule(LinearLayout parent){LinearLayout c=card(parent),r=row();TextView icon=txt("C",22,0xffb8dfed,true);icon.setGravity(Gravity.CENTER);icon.setBackground(rounded(0x18ffffff,16));r.addView(icon,new LinearLayout.LayoutParams(dp(48),dp(48)));LinearLayout words=column();words.setPadding(dp(14),0,dp(4),0);add(words,txt("クリップボード",18,white,true),-2);space(words,5);add(words,txt("コピー履歴・検索・固定",12,muted,false),-2);weight(r,words);r.addView(txt("›",27,muted,false));add(c,r,-2);clickable(c,0x25000000,24,this::openClipboard);}
+    private void clipboardModule(LinearLayout parent){LinearLayout c=card(parent),r=row();TextView icon=txt("C",22,0xffb8dfed,true);icon.setGravity(Gravity.CENTER);icon.setBackground(rounded(0x18ffffff,16));r.addView(icon,new LinearLayout.LayoutParams(dp(48),dp(48)));LinearLayout words=column();words.setPadding(dp(14),0,dp(4),0);add(words,txt("クリップボード",18,white,true),-2);space(words,5);add(words,txt("コピー履歴・メモ・検索",12,muted,false),-2);weight(r,words);r.addView(txt("›",27,muted,false));add(c,r,-2);clickable(c,0x25000000,24,this::openClipboard);}
     private void moduleCard(LinearLayout parent,int i){LinearLayout c=card(parent),r=row();TextView icon=txt(icons[i],22,accents[i],true);icon.setGravity(Gravity.CENTER);icon.setBackground(rounded(0x18ffffff,16));r.addView(icon,new LinearLayout.LayoutParams(dp(48),dp(48)));LinearLayout words=column();words.setPadding(dp(14),0,dp(4),0);add(words,txt(names[i],18,white,true),-2);space(words,5);add(words,txt(descriptions[i],12,muted,false),-2);weight(r,words);TextView arrow=txt("›",27,muted,false);r.addView(arrow);add(c,r,-2);clickable(c,0x25000000,24,()->open(i));}
     private void detail(){
         heading(body,"概要","サンプル画面 · 実データ未接続");
@@ -139,9 +140,7 @@ public class MainActivity extends Activity {
         weatherHeroHost.removeAllViews();weatherForecastHost.removeAllViews();weatherDetailHost.removeAllViews();
         FrameLayout hero=new FrameLayout(this);add(weatherHeroHost,hero,335);hero.addView(new WeatherSky(this),new FrameLayout.LayoutParams(-1,-1));
         LinearLayout head=column();head.setPadding(dp(24),dp(12),dp(24),dp(12));hero.addView(head,new FrameLayout.LayoutParams(-1,-1));
-        LinearLayout bar=row();TextView back=txt("‹",34,white,false);back.setGravity(Gravity.CENTER);bar.addView(back,new LinearLayout.LayoutParams(dp(48),dp(48)));clickable(back,0x14000000,24,()->{weatherPage=false;render();});back.setContentDescription("戻る");
-        TextView title=txt("⌖  "+weather.place,23,white,true);weight(bar,title);
-        title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);addMenuIcon(bar,"その他の天気情報",this::weatherMenu);add(head,bar,48);
+        LinearLayout bar=PantheonHeader.create(this,"⌖  "+weather.place,white,()->{weatherPage=false;render();},"⋮",this::weatherMenu);add(head,bar,48);
         space(head,20);add(head,txt(weather.temp(),82,white,false),-2);space(head,12);add(head,txt(weather.condition(),25,white,true),-2);space(head,18);add(head,txt(weather.highLow(),16,white,true),-2);space(head,7);add(head,txt("体感温度 "+Weather.fmt(weather.current("apparent_temperature"),"°"),16,white,true),-2);space(head,9);add(head,txt(weather.timeLabel(),12,muted,false),-2);
         addHeroWarning(hero);
         LinearLayout originalBody=body;try{body=weatherForecastHost;
@@ -197,7 +196,7 @@ public class MainActivity extends Activity {
     }
     private void weatherPanel(String title,Runnable fill){
         android.app.Dialog dialog=new android.app.Dialog(this,android.R.style.Theme_Material_NoActionBar);
-        LinearLayout root=column();root.setBackgroundColor(weatherBase());TextView close=txt("‹  "+title,20,white,true);close.setPadding(dp(20),0,dp(20),0);close.setGravity(Gravity.CENTER_VERTICAL);add(root,close,56);close.setOnClickListener(v->dialog.dismiss());
+        LinearLayout root=column();root.setBackgroundColor(weatherBase());LinearLayout close=PantheonHeader.create(this,title,white,dialog::dismiss,null,null);close.setPadding(dp(16),0,dp(16),0);add(root,close,56);
         ScrollView panel=new ScrollView(this);root.addView(panel,new LinearLayout.LayoutParams(-1,0,1));LinearLayout content=column();content.setPadding(dp(16),dp(12),dp(16),dp(16));panel.addView(content,new ScrollView.LayoutParams(-1,-2));
         LinearLayout previous=body;try{body=content;fill.run();}finally{body=previous;}dialog.setContentView(root);dialog.show();if(dialog.getWindow()!=null)dialog.getWindow().setLayout(-1,-1);
     }
@@ -289,7 +288,7 @@ public class MainActivity extends Activity {
         add(c,radarView,320);space(c,7);add(c,txt("出典：気象庁",11,muted,false),-2);
     }
     private void fullRadar(){
-        if(radarDialog!=null)return;android.app.Dialog dialog=new android.app.Dialog(this,android.R.style.Theme_Material_NoActionBar);radarDialog=dialog;LinearLayout root=column();root.setBackgroundColor(weatherBase());TextView close=txt("‹  雨雲の動き  ·  気象庁",18,white,true);close.setGravity(Gravity.CENTER_VERTICAL);close.setPadding(dp(20),0,0,0);add(root,close,56);close.setOnClickListener(v->dialog.dismiss());android.webkit.WebView w=jmaWeb(weather.radarUrl(),false);root.addView(w,new LinearLayout.LayoutParams(-1,0,1));dialog.setContentView(root);dialog.setOnDismissListener(d->{root.removeView(w);w.stopLoading();w.destroy();radarDialog=null;});dialog.show();if(dialog.getWindow()!=null)dialog.getWindow().setLayout(-1,-1);
+        if(radarDialog!=null)return;android.app.Dialog dialog=new android.app.Dialog(this,android.R.style.Theme_Material_NoActionBar);radarDialog=dialog;LinearLayout root=column();root.setBackgroundColor(weatherBase());LinearLayout close=PantheonHeader.create(this,"雨雲の動き · 気象庁",white,dialog::dismiss,null,null);close.setPadding(dp(16),0,dp(16),0);add(root,close,56);android.webkit.WebView w=jmaWeb(weather.radarUrl(),false);root.addView(w,new LinearLayout.LayoutParams(-1,0,1));dialog.setContentView(root);dialog.setOnDismissListener(d->{root.removeView(w);w.stopLoading();w.destroy();radarDialog=null;});dialog.show();if(dialog.getWindow()!=null)dialog.getWindow().setLayout(-1,-1);
     }
     private int warningColor(String name){switch(JmaWarnings.severity(name)){case 4:return 0xffe2dbe9;case 3:return 0xffe3adff;case 2:return 0xffffa3a3;case 1:return 0xffffdf82;default:return muted;}}
     private void homeWarning(){
