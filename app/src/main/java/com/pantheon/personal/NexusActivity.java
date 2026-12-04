@@ -34,10 +34,11 @@ public final class NexusActivity extends Activity {
     private LinearLayout root,body,header,composer;
     private ScrollView scroll;
     private EditText input;
-    private TextView send,status;
+    private TextView send,status,modeButton,stopButton;
     private String project,thread,signature="";
     private final Map<String,String> drafts=new HashMap<>();
-    private boolean resumed,busy,destroyed;
+    private volatile boolean resumed,destroyed;
+    private boolean busy;
     private final Runnable tick=()->refresh();
     private int dp(float n){return PantheonHeader.dp(this,n);}
     private GradientDrawable shape(int color,int radius){GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(dp(radius));return g;}
@@ -74,13 +75,18 @@ public final class NexusActivity extends Activity {
     }
     private void back(){if(thread!=null)navigate(project,null);else if(project!=null)navigate(null,null);else finish();}
     private void build(){
-        signature="";input=null;send=null;composer=null;
+        signature="";input=null;send=null;composer=null;modeButton=null;stopButton=null;
         root=col();root.setBackgroundColor(base);root.setFocusableInTouchMode(true);setContentView(root);
         header=col();header.setPadding(dp(16),dp(12),dp(16),dp(8));
         header.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{top,base}));add(root,header,-2);
         String title=thread!=null?store.name("threads",thread):project!=null?store.name("projects",project):"NEXUS";
         add(header,PantheonHeader.create(this,title,white,this::back,"⋮",this::menu),48);
         status=text("",12,muted,false);add(header,status,-2);
+        if(thread!=null){
+            LinearLayout modes=new LinearLayout(this);modes.setGravity(Gravity.CENTER_VERTICAL);add(header,modes,44);
+            modeButton=button(NexusConversation.label(store.mode(thread))+" ▾",this::chooseMode);modes.addView(modeButton,new LinearLayout.LayoutParams(0,-1,1));
+            stopButton=button("中継停止",this::stopRelay);LinearLayout.LayoutParams st=new LinearLayout.LayoutParams(dp(100),-1);st.leftMargin=dp(8);modes.addView(stopButton,st);
+        }
         if(thread==null){
             TextView create=button(project==null?"＋ 新規プロジェクト":"＋ 新規スレッド",this::create);
             LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,dp(46));cp.topMargin=dp(10);header.addView(create,cp);
@@ -99,8 +105,38 @@ public final class NexusActivity extends Activity {
         root.requestFocus();render(true);
     }
     private void menu(View anchor){
-        if(project==null)PantheonMenu.show(anchor,base,white,new String[]{"認証設定","回答を更新"},new String[]{"edit","refresh"},i->{if(i==0)settings();else refresh();});
-        else PantheonMenu.show(anchor,base,white,new String[]{"名前を変更","認証設定","回答を更新"},new String[]{"edit","edit","refresh"},i->{if(i==0)rename();else if(i==1)settings();else refresh();});
+        if(project==null)PantheonMenu.show(anchor,base,white,new String[]{"ChatGPT認証設定","モガドール認証設定","回答を更新"},new String[]{"edit","edit","refresh"},i->{if(i==0)settings();else if(i==1)museSettings();else refresh();});
+        else PantheonMenu.show(anchor,base,white,new String[]{"名前を変更","削除","ChatGPT認証設定","モガドール認証設定","回答を更新"},new String[]{"edit","trash","edit","edit","refresh"},i->{if(i==0)rename();else if(i==1)confirmDelete(thread==null?"projects":"threads",thread==null?project:thread);else if(i==2)settings();else if(i==3)museSettings();else refresh();});
+    }
+    private void chooseMode(){
+        if(thread==null||busy||store.hasOpen(thread)){Toast.makeText(this,"処理が終わってから切り替えてください",Toast.LENGTH_SHORT).show();return;}
+        String id=thread;
+        String[] values={NexusConversation.CHAT,NexusConversation.MUSE,NexusConversation.ARENA};
+        String[] labels={"ChatGPT","モガドール","COLOSSEUM（両AIにこのスレッドの文脈を送信）"};
+        int selected=Arrays.asList(values).indexOf(store.mode(id));
+        new AlertDialog.Builder(this).setTitle("会話モード").setSingleChoiceItems(labels,selected,(d,i)->{
+            try{store.setMode(id,values[i]);d.dismiss();updateStatus();}
+            catch(Exception e){d.dismiss();Toast.makeText(this,"処理中は変更できません",Toast.LENGTH_SHORT).show();}
+        }).setNegativeButton("閉じる",null).show();
+    }
+    private void stopRelay(){
+        if(thread==null)return;
+        store.stop(thread);signature="";render(false);
+        Toast.makeText(this,"次の中継を停止しました。送信済みの依頼は継続します。",Toast.LENGTH_SHORT).show();
+    }
+    private void confirmDelete(String table,String id){
+        String name=store.name(table,id);if(name==null)return;
+        boolean isProject="projects".equals(table);
+        new AlertDialog.Builder(this).setTitle("削除しますか？").setMessage("「"+name+"」"+(isProject?"と配下の全スレッド":"")+"の端末内履歴を削除します。送信済みの依頼・サーバー側の記録は残ります。")
+        .setNegativeButton("キャンセル",null).setPositiveButton("削除",(d,w)->{
+            if(busy){Toast.makeText(this,"通信中です。完了後に削除してください",Toast.LENGTH_SHORT).show();return;}
+            try{
+                store.delete(table,id);
+                if(isProject&&id.equals(project)){drafts.clear();input=null;thread=null;project=null;build();}
+                else if(!isProject&&id.equals(thread)){drafts.remove(id);input=null;thread=null;build();}
+                else{if(!isProject)drafts.remove(id);signature="";render(false);}
+            }catch(Exception e){Toast.makeText(this,"削除できませんでした",Toast.LENGTH_SHORT).show();}
+        }).show();
     }
     private void create(){
         if(project==null)nameDialog("新規プロジェクト","",n->navigate(store.createProject(n),null));
@@ -135,6 +171,23 @@ public final class NexusActivity extends Activity {
             });
         });dlg.show();
     }
+    private void museSettings(){
+        if(destroyed||isFinishing())return;
+        LinearLayout form=col();form.setPadding(dp(20),dp(8),dp(20),dp(8));
+        TextView hint=new TextView(this);hint.setText("MUSE BRIDGEのPANTHEON用トークンを入力してください。Muse用トークンは不要です。");add(form,hint,-2);
+        EditText token=secret("PANTHEON用トークン");add(form,token,-2);
+        AlertDialog d=new AlertDialog.Builder(this).setTitle("モガドール認証設定").setView(form).setNegativeButton("閉じる",null).setPositiveButton("保存",null).create();
+        d.setOnShowListener(v->{if(d.getWindow()!=null)d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
+                try{credentials.saveMuse(token.getText().toString());token.setText("");d.dismiss();signature="";render(false);refresh();}
+                catch(Exception e){token.setError("トークンを確認してください");}
+            });
+        });d.show();
+    }
+    private boolean ready(String actor){
+        if(credentials.ready(actor))return true;
+        if(NexusConversation.MUSE.equals(actor))museSettings();else settings();return false;
+    }
     private EditText secret(String hint){
         EditText e=new EditText(this);e.setHint(hint);e.setSingleLine(true);
         e.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
@@ -142,10 +195,13 @@ public final class NexusActivity extends Activity {
     }
     private void send(){
         if(thread==null||busy)return;
-        if(!credentials.configured()){settings();return;}
+        String mode=store.mode(thread);
+        if(NexusConversation.ARENA.equals(mode)){if(!ready(NexusConversation.CHAT)||!ready(NexusConversation.MUSE))return;}
+        else if(!ready(mode))return;
         if(store.hasOpen(thread)){Toast.makeText(this,"このスレッドの回答を待ってください",Toast.LENGTH_SHORT).show();return;}
         String p=input.getText().toString(),target=thread;
         if(p.trim().isEmpty()){input.setError("メッセージを入力してください");return;}
+        if(NexusConversation.ARENA.equals(mode)&&p.length()>NexusConversation.ARENA_INPUT_MAX){input.setError("COLOSSEUMでは最大15,000文字");return;}
         input.setText("");drafts.remove(target);
         execute(()->{
             String id;
@@ -156,29 +212,31 @@ public final class NexusActivity extends Activity {
         },target);
     }
     private void post(String requestId){
-        NexusStore.Row row=store.find(requestId);if(row==null||row.jobId!=null)return;
-        try{NexusClient.Job job=new NexusClient(credentials.load()).create(row.requestId,row.prompt);store.save(row.requestId,job);}
+        NexusStore.Row row=store.find(requestId);if(row==null||row.jobId!=null||!store.beginPost(requestId))return;
+        try{NexusClient.Job job=new NexusClient(credentials.loadFor(row.actor),row.actor).create(row.requestId,row.prompt);store.save(row.requestId,job);}
         catch(Exception e){store.error(requestId,NexusClient.errorMessage(e));}
     }
     private void retry(NexusStore.Row row){
-        if(busy)return;if(!credentials.configured()){settings();return;}
+        if(busy)return;if(!ready(row.actor))return;
         execute(()->post(row.requestId),row.threadId);
     }
     private void refresh(){
         if(destroyed||!resumed||busy)return;
         main.removeCallbacks(tick);
-        ArrayList<NexusStore.Row> pending=store.pending();
-        if(pending.isEmpty()||!credentials.configured()){render(false);main.postDelayed(tick,3000);return;}
+        ArrayList<NexusStore.Row> pending=store.pending(),queued=store.queued();
+        if(pending.isEmpty()&&queued.isEmpty()){render(false);main.postDelayed(tick,3000);return;}
         execute(()->{
-            NexusClient client;
-            try{client=new NexusClient(credentials.load());}
-            catch(Exception e){for(NexusStore.Row r:pending)store.error(r.requestId,"認証情報を再設定してください");return;}
+            Set<String> blocked=new HashSet<>();
             for(NexusStore.Row r:pending){
-                try{store.save(r.requestId,client.get(r.jobId));}
+                if(blocked.contains(r.actor)||!credentials.ready(r.actor))continue;
+                try{store.save(r.requestId,new NexusClient(credentials.loadFor(r.actor),r.actor).get(r.jobId));}
                 catch(Exception e){
                     store.error(r.requestId,NexusClient.errorMessage(e));
-                    if(e instanceof NexusClient.ApiException&&(((NexusClient.ApiException)e).http==401||((NexusClient.ApiException)e).http==403))break;
+                    if(e instanceof NexusClient.ApiException&&(((NexusClient.ApiException)e).http==401||((NexusClient.ApiException)e).http==403))blocked.add(r.actor);
                 }
+            }
+            for(NexusStore.Row r:store.queued()){
+                if(resumed&&!destroyed&&!blocked.contains(r.actor)&&credentials.ready(r.actor))post(r.requestId);
             }
         },null);
     }
@@ -201,8 +259,12 @@ public final class NexusActivity extends Activity {
     private String date(long time){return new SimpleDateFormat("MM/dd HH:mm",Locale.JAPAN).format(new Date(time));}
     private void updateStatus(){
         String count=store.openCount()>0?" · 未完了 "+store.openCount()+"件":"";
-        String prefix=thread!=null?store.name("projects",project)+" / ChatGPT":project!=null?"スレッド一覧":"プロジェクト一覧";
-        status.setText(prefix+count+(busy?" · 通信中":"")+(!credentials.configured()?" · 認証未設定":""));
+        String mode=thread==null?NexusConversation.CHAT:store.mode(thread);
+        String prefix=thread!=null?store.name("projects",project)+" / "+NexusConversation.label(mode):project!=null?"スレッド一覧":"プロジェクト一覧";
+        boolean configured=NexusConversation.ARENA.equals(mode)?credentials.configured()&&credentials.museConfigured():credentials.ready(mode);
+        if(modeButton!=null)modeButton.setText(NexusConversation.label(mode)+" ▾");
+        if(stopButton!=null)stopButton.setVisibility(NexusConversation.ARENA.equals(mode)&&store.hasOpen(thread)&&!store.stopped(thread)?View.VISIBLE:View.GONE);
+        status.setText(prefix+count+(busy?" · 通信中":"")+(!configured?" · 認証未設定":""));
         if(send!=null){boolean open=store.hasOpen(thread);send.setAlpha(busy||open?.5f:1f);send.setEnabled(!busy&&!open);}
     }
     private void render(boolean bottom){
@@ -219,12 +281,14 @@ public final class NexusActivity extends Activity {
         if(data.isEmpty()){TextView empty=text("このスレッドの最初のメッセージを送ってください。",15,muted,false);empty.setPadding(dp(4),dp(24),dp(4),0);add(body,empty,-2);}
         if(data.size()>=limit)add(body,button("以前のメッセージを表示",()->{limit+=80;signature="";render(false);scroll.post(()->scroll.scrollTo(0,Math.max(0,oldY+body.getHeight()-oldHeight)));}),44);
         for(NexusStore.Row r:data){
-            String state="completed".equals(r.status)?"":"pending".equals(r.status)?" · 回答待ち":" · 送信未確認";
-            bubble("YOU · "+date(r.createdLocal)+state,r.userText,true);
-            if("completed".equals(r.status))bubble("ChatGPT",r.answer==null?"":r.answer,false);
-            else if("pending".equals(r.status))bubble("ChatGPT","回答を待っています…",false);
+            String actor=NexusConversation.label(r.actor);
+            String state="completed".equals(r.status)?"":"claimed".equals(r.status)?" · 生成中":"pending".equals(r.status)?" · 回答待ち":"queued".equals(r.status)?" · 中継待ち":"cancelled".equals(r.status)?" · 停止":" · 送信未確認";
+            if(!r.userText.isEmpty())bubble("YOU · "+date(r.createdLocal),r.userText,true);
+            if("completed".equals(r.status))bubble(actor,r.answer==null?"":r.answer,false);
+            else if(!"cancelled".equals(r.status))bubble(actor,state.trim(),false);
             if(r.error!=null)add(body,text(r.error,12,0xffffc2af,false),-2);
-            if(r.jobId==null)add(body,button("同じ依頼IDで再送",()->retry(r)),44);
+            if(r.jobId==null&&"unsent".equals(r.status))add(body,button("同じ依頼IDで再送",()->retry(r)),44);
+            if(r.jobId==null&&"queued".equals(r.status)&&!credentials.ready(r.actor))add(body,button(actor+"認証設定",()->ready(r.actor)),44);
         }
         final ScrollView target=scroll;
         target.post(()->{if(target!=scroll)return;if(bottom||atBottom)target.fullScroll(View.FOCUS_DOWN);else target.scrollTo(0,oldY);});
@@ -248,9 +312,10 @@ public final class NexusActivity extends Activity {
         for(NexusStore.Item item:items){
             LinearLayout card=col();card.setBackground(shape(0x25000000,18));card.setPadding(dp(16),dp(14),dp(16),dp(14));
             add(card,text(item.name,18,white,true),-2);
-            TextView info=text(item.count+(projects?" スレッド":" 往復")+" · "+date(item.updated),12,muted,false);info.setPadding(0,dp(5),0,0);add(card,info,-2);
+            TextView info=text(item.count+(projects?" スレッド":" 件 · "+NexusConversation.label(store.mode(item.id)))+" · "+date(item.updated),12,muted,false);info.setPadding(0,dp(5),0,0);add(card,info,-2);
             LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.bottomMargin=dp(10);body.addView(card,cp);
             card.setFocusable(true);card.setOnClickListener(v->{if(projects)navigate(item.id,null);else navigate(project,item.id);});
+            card.setOnLongClickListener(v->{confirmDelete(projects?"projects":"threads",item.id);return true;});
         }
         scroll.post(()->scroll.scrollTo(0,y));
     }

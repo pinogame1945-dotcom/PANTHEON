@@ -94,7 +94,7 @@ public class MainActivity extends Activity {
     private void home(){space(body,8);heading(body,"マイモジュール","");clipboardModule(body);notificationModule(body);monitorModule(body);nexusModule(body);}
     private void nexusModule(LinearLayout parent){
         LinearLayout c=card(parent),r=row();TextView icon=txt("AI",19,0xffa2d5ff,true);icon.setGravity(Gravity.CENTER);icon.setBackground(rounded(0x18ffffff,16));r.addView(icon,new LinearLayout.LayoutParams(dp(48),dp(48)));
-        LinearLayout words=column();words.setPadding(dp(14),0,dp(4),0);add(words,txt("NEXUS",18,white,true),-2);space(words,5);add(words,txt("プロジェクト別AIチャット",12,muted,false),-2);weight(r,words);r.addView(txt("›",27,muted,false));add(c,r,-2);
+        LinearLayout words=column();words.setPadding(dp(14),0,dp(4),0);add(words,txt("NEXUS",18,white,true),-2);space(words,5);add(words,txt("ChatGPT・モガドール・COLOSSEUM",12,muted,false),-2);weight(r,words);r.addView(txt("›",27,muted,false));add(c,r,-2);
         clickable(c,0x25000000,24,()->{android.content.Intent i=new android.content.Intent(this,NexusActivity.class);i.putExtra("dawn",dawn);startActivity(i);});
     }
     private void monitorModule(LinearLayout parent){
