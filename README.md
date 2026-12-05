@@ -83,3 +83,8 @@ Build: JDK 17, Gradle 8.9, Android SDK 35, `gradle :app:assembleDebug`.
 ## v0.14.0
 - Remove manual moon/sun theme button; keep automatic time/weather palette and header spacing.
 - Reuse the last generated frame in memory or an app-private single-file cache when palette matches. On first load or cache miss draw a cheap mountain silhouette instead of an empty gradient; crossfade to the detailed scene for 240 ms, respecting reduced motion. No bundled images. Device verification pending.
+
+## v0.15.0 — Weather detail swipe card
+- Six pages: basic metrics, wind/sky, precipitation, sunrise/sunset, moon, air quality. Horizontal swipe or tap a page dot; each page fits its content height. No autoplay or wraparound. The precipitation chart keeps its own horizontal gestures; vertical scrolling remains with the weather screen. Reduced motion disables page transitions.
+- Preserve selected page across weather refreshes and activity recreation. Include air data changes in refresh detection. Existing metric builders and data sources are unchanged.
+- Weather header menu retains refresh, warnings and sources. Existing hero warning badge, severity, tap action and warning detail panel are unchanged. No dependency or signing changes. Build and device gesture verification pending.
