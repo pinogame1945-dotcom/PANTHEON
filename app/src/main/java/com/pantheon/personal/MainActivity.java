@@ -70,7 +70,7 @@ public class MainActivity extends Activity {
         shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout content=column();scroll.addView(content,new ScrollView.LayoutParams(-1,-2));
         FrameLayout hero=new FrameLayout(this);int h=module>=0?275:page==0?345:220;add(content,hero,h);
-        hero.addView(new Landscape(this),new FrameLayout.LayoutParams(-1,-1));
+        hero.addView(page==0&&module<0?new LivingLandscape(this,weather,dawn,top(),base()):new Landscape(this),new FrameLayout.LayoutParams(-1,-1));
         LinearLayout header=column();header.setPadding(dp(24),dp(24),dp(24),dp(18));hero.addView(header,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout bar=row();TextView title=txt(module>=0?"‹  PANTHEON":"PANTHEON",18,white,true);title.setLetterSpacing(.10f);weight(bar,title);
         if(module>=0){title.setOnClickListener(v->{module=-1;render();});title.setContentDescription("戻る");}
