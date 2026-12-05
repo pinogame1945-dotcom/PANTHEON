@@ -73,3 +73,9 @@ Build: JDK 17, Gradle 8.9, Android SDK 35, `gradle :app:assembleDebug`.
 - API 33+ uses an original AGSL cloud shader; older devices, software Canvas and shader errors use a Canvas fallback. Rain/snow, stars and fog are drawn with Canvas. Existing manual theme, temple and other pages are retained.
 - Animated precipitation is capped at 20 FPS, clouds at 10 FPS, static scenes refresh once per minute; animation stops outside the visible/focused window and respects the system animator setting. No Samsung assets or dependencies.
 - Real-device shader appearance, rendering cost and battery impact require validation.
+
+## v0.13.0 — Procedural Weather V4 Android port
+- Java port of the V4 procedural illustration: four time palettes, seven weather types, seeded noise, layered ridges, conifers, valley haze, depth-tested mesh temple (48-sided fluted columns, recessed cella, directional and local lighting), snow-colored roof, stars and moon. No bundled weather images or external dependencies.
+- Shared home and weather-detail scene renderer. Weather codes map to clear, partly cloudy, overcast, fog, rain, snow, thunder; sunrise/sunset and local time choose the palette. Original manual color toggle remains a tint. Scene is adapted to the existing hero aspect ratio; Python and Java random generators differ, so this is not pixel-identical to the prototype.
+- Generate on one background worker with cancellation on detach, maximum 900px width and 10 MiB LRU cache. Daytime sun moves in 12 time buckets; detailed clouds/terrain are cached, lightweight cloud/fog overlays and particles animate at up to 10/20 FPS while visible; occasional lightning uses a local bolt, not full-screen flashing. Reduced motion uses static effects. No continuous per-frame mesh rasterization.
+- Build and real device visual parity, responsiveness, GPU/CPU usage and battery must be verified.
