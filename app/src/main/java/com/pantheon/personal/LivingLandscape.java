@@ -8,6 +8,8 @@ import android.util.LruCache;
 import android.view.View;
 import android.view.ViewTreeObserver;
 import java.time.*;
+import java.io.*;
+import android.util.AtomicFile;
 import java.util.Random;
 import java.util.concurrent.*;
 
@@ -20,6 +22,12 @@ final class LivingLandscape extends View {
     private static final LruCache<String,Bitmap> CACHE=new LruCache<String,Bitmap>(10*1024*1024){
         @Override protected int sizeOf(String key,Bitmap b){return b.getAllocationByteCount();}
     };
+    private static volatile LastFrame lastFrame;
+    private static final class LastFrame {
+        final int top,base; final Bitmap bitmap;
+        LastFrame(int top,int base,Bitmap bitmap){this.top=top;this.base=base;this.bitmap=bitmap;}
+        boolean matches(int t,int b){return top==t&&base==b;}
+    }
     private final Weather weather;
     private final int top,base;
     private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
@@ -29,7 +37,11 @@ final class LivingLandscape extends View {
     private final Path bolt=new Path();
     private final ViewTreeObserver.OnScrollChangedListener scroll=this::wake;
     private final Runnable tick=this::invalidate;
-    private Bitmap scene;
+    private Bitmap scene, fadeFrom;
+    private long fadeStart;
+    private final AtomicFile disk;
+    private boolean diskChecked;
+    private final Path placeholder=new Path();
     private String sceneKey="",pendingKey="",failedKey="";
     private Future<?> job;
     private long nextCheck;
@@ -39,6 +51,8 @@ final class LivingLandscape extends View {
 
     LivingLandscape(Context c,Weather weather,boolean dawn,int top,int base){
         super(c);this.weather=weather;this.top=top;this.base=base;
+        disk=new AtomicFile(new File(c.getCacheDir(),"procedural-last-v1.cache"));
+        LastFrame f=lastFrame;if(f!=null&&f.matches(top,base))scene=f.bitmap;
         Random random=new Random(934);for(int i=0;i<particles.length;i++)particles[i]=random.nextFloat();
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
@@ -100,19 +114,69 @@ final class LivingLandscape extends View {
         if(key.equals(sceneKey)||key.equals(pendingKey)||key.equals(failedKey))return;
         Bitmap cached=CACHE.get(key);
         if(job!=null)job.cancel(true);job=null;pendingKey="";
-        if(cached!=null){scene=cached;sceneKey=key;return;}
+        if(cached!=null){showScene(cached);sceneKey=key;return;}
         pendingKey=key;
+        final boolean tryDisk=!diskChecked&&scene==null;
+        diskChecked=true;
         job=WORK.submit(()->{
             try{
+                if(tryDisk){
+                    Bitmap prior=loadLast();
+                    if(prior!=null&&!Thread.currentThread().isInterrupted()){
+                        post(()->{if(isAttachedToWindow()&&key.equals(pendingKey)&&scene==null){scene=prior;invalidate();}});
+                    }
+                }
                 Bitmap result=new ProceduralWeather(w,h,phase,type,top,base,bucket/12f,cover/8f).render();
                 if(Thread.currentThread().isInterrupted())return;
                 CACHE.put(key,result);
-                post(()->{if(isAttachedToWindow()&&key.equals(pendingKey)){scene=result;sceneKey=key;pendingKey="";job=null;invalidate();}});
+                lastFrame=new LastFrame(top,base,result);
+                post(()->{if(isAttachedToWindow()&&key.equals(pendingKey)){showScene(result);sceneKey=key;pendingKey="";job=null;invalidate();}});
+                saveLast(result);
             }catch(CancellationException ignored){}catch(RuntimeException e){
                 android.util.Log.w("LivingLandscape","Procedural scene failed",e);
                 post(()->{if(key.equals(pendingKey)){failedKey=key;pendingKey="";job=null;invalidate();}});
             }
         });
+    }
+    private Bitmap loadLast(){
+        try(DataInputStream in=new DataInputStream(new BufferedInputStream(disk.openRead()))){
+            if(in.readInt()!=0x50414e54||in.readInt()!=top||in.readInt()!=base)return null;
+            Bitmap b=BitmapFactory.decodeStream(in);
+            if(b==null||b.getWidth()>900||b.getHeight()>760)return null;
+            return b;
+        }catch(IOException|RuntimeException ignored){return null;}
+    }
+    private void saveLast(Bitmap b){
+        FileOutputStream file=null;
+        try{
+            file=disk.startWrite();
+            DataOutputStream out=new DataOutputStream(file);
+            out.writeInt(0x50414e54);out.writeInt(top);out.writeInt(base);
+            if(!b.compress(Bitmap.CompressFormat.JPEG,92,out))throw new IOException("Cache encoding failed");
+            out.flush();disk.finishWrite(file);
+        }catch(IOException|RuntimeException ignored){if(file!=null)disk.failWrite(file);}
+    }
+    private void showScene(Bitmap b){
+        if(scene==b)return;
+        fadeFrom=scene;scene=b;
+        fadeStart=ValueAnimator.areAnimatorsEnabled()?SystemClock.uptimeMillis():0;
+        if(fadeStart==0)fadeFrom=null;
+    }
+    private void fallback(Canvas c,float w,float h){
+        p.setColor(Color.WHITE);p.setShader(new LinearGradient(0,0,0,h,new int[]{top,ProceduralWeather.blend(top,0xffaab3db,.37f),base},new float[]{0,.57f,1},Shader.TileMode.CLAMP));
+        c.drawRect(0,0,w,h,p);p.setShader(null);
+        for(int layer=0;layer<3;layer++){
+            float level=.60f+layer*.10f;
+            placeholder.reset();placeholder.moveTo(0,h);
+            for(int i=0;i<=40;i++){
+                float u=i/40f;
+                float y=level-.07f*(float)Math.sin(u*7+layer*1.7)-.023f*(float)Math.sin(u*20+layer);
+                placeholder.lineTo(w*u,h*y);
+            }
+            placeholder.lineTo(w,h);placeholder.close();
+            p.setColor(ProceduralWeather.blend(top,base,.45f+layer*.22f));c.drawPath(placeholder,p);
+        }
+        p.setColor(Color.WHITE);p.setShader(new LinearGradient(0,h*.74f,0,h,base&0x00ffffff,base,Shader.TileMode.CLAMP));c.drawRect(0,h*.74f,w,h,p);p.setShader(null);
     }
     @Override protected void onDraw(Canvas c){
         super.onDraw(c);
@@ -121,8 +185,16 @@ final class LivingLandscape extends View {
         boolean active=active(),motion=ValueAnimator.areAnimatorsEnabled();
         if((active||scene==null)&&now>=nextCheck){nextCheck=now+60000;request();}
         p.setColor(Color.WHITE);p.setShader(null);p.setStyle(Paint.Style.FILL);
-        if(scene!=null){target.set(0,0,w,h);c.drawBitmap(scene,null,target,p);}
-        else{p.setShader(new LinearGradient(0,0,0,h,top,base,Shader.TileMode.CLAMP));c.drawRect(0,0,w,h,p);p.setShader(null);}
+        boolean fading=scene!=null&&fadeStart>0&&motion&&now-fadeStart<240;
+        target.set(0,0,w,h);
+        if(fading){
+            if(fadeFrom!=null)c.drawBitmap(fadeFrom,null,target,p);else fallback(c,w,h);
+            p.setColor(Color.WHITE);p.setAlpha((int)(255*ProceduralWeather.smooth(0,240,now-fadeStart)));
+            c.drawBitmap(scene,null,target,p);p.setAlpha(255);
+        }else{
+            fadeStart=0;fadeFrom=null;
+            if(scene!=null)c.drawBitmap(scene,null,target,p);else fallback(c,w,h);
+        }
         float time=motion?(now-start)/1000f:0f;
         if(kind==ProceduralWeather.RAIN||kind==ProceduralWeather.THUNDER||kind==ProceduralWeather.SNOW)weatherParticles(c,w,h,time,kind==ProceduralWeather.SNOW);
         // A low-opacity moving veil, independent from the cached detailed cloud banks.
@@ -143,7 +215,7 @@ final class LivingLandscape extends View {
         removeCallbacks(tick);
         if(active){
             boolean precip=kind==ProceduralWeather.RAIN||kind==ProceduralWeather.THUNDER||kind==ProceduralWeather.SNOW;
-            postDelayed(tick,motion&&precip?50:motion&&(kind==ProceduralWeather.PARTLY||kind==ProceduralWeather.FOG)?100:60000);
+            postDelayed(tick,fading?16:motion&&precip?50:motion&&(kind==ProceduralWeather.PARTLY||kind==ProceduralWeather.FOG)?100:60000);
         }
     }
     private void weatherParticles(Canvas c,float w,float h,float t,boolean snow){
