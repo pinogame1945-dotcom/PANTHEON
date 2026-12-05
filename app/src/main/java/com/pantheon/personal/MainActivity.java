@@ -43,8 +43,8 @@ public class MainActivity extends Activity {
     @Override protected void onResume(){super.onResume();localClipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);localClipListener=()->{if(hasWindowFocus())ClipboardStore.get(this).capture(this);};localClipboard.addPrimaryClipChangedListener(localClipListener);if(radarView!=null)radarView.onResume();weather.resume();refreshHandler.postDelayed(periodic,300000);if(!weather.allowed()&&!getPreferences(MODE_PRIVATE).getBoolean("askedLocation",false)){getPreferences(MODE_PRIVATE).edit().putBoolean("askedLocation",true).apply();weather.permission();}}
     @Override protected void onPause(){refreshHandler.removeCallbacks(periodic);if(radarView!=null)radarView.onPause();weather.pause();if(localClipboard!=null&&localClipListener!=null){localClipboard.removePrimaryClipChangedListener(localClipListener);localClipListener=null;}super.onPause();}
     @Override public void onRequestPermissionsResult(int req,String[] p,int[] grants){super.onRequestPermissionsResult(req,p,grants);if(req==Weather.REQUEST){if(weather.allowed())weather.refresh(true);else{weather.status="位置情報が許可されていません";weatherChanged();}}}
-    private int base(){return dawn?0xff343054:0xff102c60;}
-    private int top(){return dawn?0xff7b80c8:0xff4f5de7;}
+    private int base(){return page==0&&module<0&&weather!=null?LivingLandscape.themeBase(weather,dawn):dawn?0xff343054:0xff102c60;}
+    private int top(){return page==0&&module<0&&weather!=null?LivingLandscape.themeTop(weather,dawn):dawn?0xff7b80c8:0xff4f5de7;}
     private int middle(){return dawn?0xffc98ea7:0xff8d87e8;}
     private int white=0xfff7f8ff, muted=0xffd2d9ec;
     private int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
@@ -127,8 +127,8 @@ public class MainActivity extends Activity {
     }
     private void navigation(){nav=row();nav.setPadding(dp(12),dp(5),dp(12),dp(7));nav.setBackgroundColor(base());add(shell,nav,66);tab("⌂","ホーム",0);tab("▦","機能一覧",1);}
     private void tab(String icon,String name,int index){LinearLayout box=column();box.setGravity(Gravity.CENTER);TextView a=txt(icon,24,page==index&&module<0?white:muted,true);a.setGravity(Gravity.CENTER);add(box,a,-2);space(box,3);TextView b=txt(name,12,page==index&&module<0?white:muted,page==index&&module<0);b.setGravity(Gravity.CENTER);add(box,b,-2);nav.addView(box,new LinearLayout.LayoutParams(0,-1,1));clickable(box,page==index&&module<0?0x18000000:0x00000000,20,()->{page=index;module=-1;render();});}
-    private int weatherBase(){int c=weather.code();boolean night=weather.current("is_day")==0;return night?0xff101f48:c>=51?0xff263b52:c==3||c==45||c==48?0xff354865:0xff12376b;}
-    private int weatherTop(){int c=weather.code();boolean night=weather.current("is_day")==0;return night?0xff293674:c>=51?0xff52627b:c==3||c==45||c==48?0xff73849c:0xff4678da;}
+    private int weatherBase(){return LivingLandscape.themeBase(weather,dawn);}
+    private int weatherTop(){return LivingLandscape.themeTop(weather,dawn);}
     private void renderWeather(){
         getWindow().setStatusBarColor(weatherTop());getWindow().setNavigationBarColor(weatherBase());getWindow().getDecorView().setSystemUiVisibility(0);
         shell=column();shell.setBackgroundColor(weatherBase());setContentView(shell);
@@ -146,7 +146,7 @@ public class MainActivity extends Activity {
         if(stamp.equals(weatherSnapshot))return;weatherSnapshot=stamp;
         getWindow().setStatusBarColor(weatherTop());getWindow().setNavigationBarColor(weatherBase());shell.setBackgroundColor(weatherBase());
         weatherHeroHost.removeAllViews();weatherForecastHost.removeAllViews();weatherDetailHost.removeAllViews();
-        FrameLayout hero=new FrameLayout(this);add(weatherHeroHost,hero,335);hero.addView(new WeatherSky(this),new FrameLayout.LayoutParams(-1,-1));
+        FrameLayout hero=new FrameLayout(this);add(weatherHeroHost,hero,335);hero.addView(new LivingLandscape(this,weather,dawn,weatherTop(),weatherBase()),new FrameLayout.LayoutParams(-1,-1));
         LinearLayout head=column();head.setPadding(dp(24),dp(12),dp(24),dp(12));hero.addView(head,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout bar=PantheonHeader.create(this,"⌖  "+weather.place,white,()->{weatherPage=false;render();},"⋮",this::weatherMenu);add(head,bar,48);
         space(head,20);add(head,txt(weather.temp(),82,white,false),-2);space(head,12);add(head,txt(weather.condition(),25,white,true),-2);space(head,18);add(head,txt(weather.highLow(),16,white,true),-2);space(head,7);add(head,txt("体感温度 "+Weather.fmt(weather.current("apparent_temperature"),"°"),16,white,true),-2);space(head,9);add(head,txt(weather.timeLabel(),12,muted,false),-2);
