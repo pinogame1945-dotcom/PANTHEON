@@ -48,7 +48,7 @@ public class MainActivity extends Activity {
     private int middle(){return dawn?0xffc98ea7:0xff8d87e8;}
     private int white=0xfff7f8ff, muted=0xffd2d9ec;
     private int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
-    @Override public void onCreate(Bundle b){super.onCreate(b); weather=new Weather(this,this::weatherChanged); if(b!=null){dawn=b.getBoolean("dawn");page=b.getInt("page");module=-1;weatherPage=b.getBoolean("weatherPage");} render();}
+    @Override public void onCreate(Bundle b){super.onCreate(b); weather=new Weather(this,this::weatherChanged); if(b!=null){page=b.getInt("page");module=-1;weatherPage=b.getBoolean("weatherPage");} render();}
     @Override public void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putBoolean("dawn",dawn);b.putInt("page",page);b.putInt("module",module);b.putBoolean("weatherPage",weatherPage);}
     @Override public void onBackPressed(){if(weatherPage){weatherPage=false;render();}else if(module>=0){module=-1;render();}else if(page!=0){page=0;render();}else super.onBackPressed();}
     private GradientDrawable rounded(int color,float r){GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(dp(r));return g;}
@@ -74,7 +74,6 @@ public class MainActivity extends Activity {
         LinearLayout header=column();header.setPadding(dp(24),dp(24),dp(24),dp(18));hero.addView(header,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout bar=row();TextView title=txt(module>=0?"‹  PANTHEON":"PANTHEON",18,white,true);title.setLetterSpacing(.10f);weight(bar,title);
         if(module>=0){title.setOnClickListener(v->{module=-1;render();});title.setContentDescription("戻る");}
-        TextView theme=txt(dawn?"☀":"☾",26,white,false);theme.setGravity(Gravity.CENTER);bar.addView(theme,new LinearLayout.LayoutParams(dp(48),dp(48)));clickable(theme,0x14000000,24,()->{dawn=!dawn;render();});theme.setContentDescription("配色を切り替え");
         add(header,bar,48);space(header,24);
         if(module>=0){add(header,txt(descriptions[module],15,white,false),-2);space(header,10);add(header,txt(numbers[module],module==6?46:64,white,false),-2);space(header,10);add(header,txt(labels[module],17,white,true),-2);}
         else if(page==0){
