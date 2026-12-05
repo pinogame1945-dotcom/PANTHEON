@@ -60,7 +60,7 @@ final class LivingLandscape extends View {
     }
     private void rect(Canvas c,int color,float l,float t,float r,float b){paint.setShader(null);paint.setColor(color);c.drawRect(l,t,r,b,paint);}
     private void glow(Canvas c,float x,float y,float radius,int color){
-        paint.setShader(new RadialGradient(x,y,radius,new int[]{color,color&0x00ffffff},null,Shader.TileMode.CLAMP));
+        paint.setColor(Color.WHITE);paint.setShader(new RadialGradient(x,y,radius,new int[]{color,color&0x00ffffff},null,Shader.TileMode.CLAMP));
         c.drawCircle(x,y,radius,paint);paint.setShader(null);
     }
     @Override protected void onDraw(Canvas c){
@@ -83,7 +83,7 @@ final class LivingLandscape extends View {
         int upper=night?0xff131c48:twilight?0xff515caa:dawn?0xff7b80c8:0xff4f5de7;
         int mid=night?0xff39416f:twilight?0xffb78ba6:dawn?0xffc98ea7:0xff8d87e8;
         if(rain||snow||fog||storm){upper=night?0xff1a243d:0xff475c7c;mid=night?0xff414b63:0xff8b9bac;}
-        paint.setShader(new LinearGradient(0,0,0,h,new int[]{top,upper,mid,base},new float[]{0,.13f,.64f,1},Shader.TileMode.CLAMP));
+        paint.setColor(Color.WHITE);paint.setShader(new LinearGradient(0,0,0,h,new int[]{top,upper,mid,base},new float[]{0,.13f,.64f,1},Shader.TileMode.CLAMP));
         c.drawRect(0,0,w,h,paint);paint.setShader(null);
         if(night&&cloud<.75f){
             for(int i=0;i<42;i++){float a=(1-cloud)*(.28f+.55f*seeds[i*3+2]);paint.setColor(Color.argb((int)(a*255),232,237,255));c.drawCircle(w*seeds[i*3],h*(.10f+.50f*seeds[i*3+1]),w*(.0015f+.0017f*seeds[i*3+2]),paint);}
@@ -97,7 +97,7 @@ final class LivingLandscape extends View {
             paint.setColor(night?0xffe1e7f9:0xfff8e6c5);c.drawCircle(x,y,r,paint);
         }
         if(cloud>.12f)drawClouds(c,w,h,time,cloud,drift,night,rain||storm);
-        if(fog){paint.setShader(new LinearGradient(0,h*.30f,0,h*.81f,new int[]{0x00dce8ee,0x88dce8ee,0x00dce8ee},null,Shader.TileMode.CLAMP));c.drawRect(0,h*.3f,w,h*.81f,paint);paint.setShader(null);}
+        if(fog){paint.setColor(Color.WHITE);paint.setShader(new LinearGradient(0,h*.30f,0,h*.81f,new int[]{0x00dce8ee,0x88dce8ee,0x00dce8ee},null,Shader.TileMode.CLAMP));c.drawRect(0,h*.3f,w,h*.81f,paint);paint.setShader(null);}
         int far=night?0xff303c67:dawn?0xff67617f:0xff485995;
         int near=night?0xff202e55:dawn?0xff454263:0xff2a427a;
         if(rain||fog||storm){far=0xff46566c;near=0xff30435d;}
@@ -110,7 +110,7 @@ final class LivingLandscape extends View {
         rect(c,temple,x-t*.52f,y,x+t*.52f,y+t*.06f);
         if(rain||snow)particles(c,w,h,time,wind,drift,precipitation,snow);
         // Keep the foreground UI legible and blend into the existing theme.
-        paint.setShader(new LinearGradient(0,h*.77f,0,h,base&0x00ffffff,base,Shader.TileMode.CLAMP));c.drawRect(0,h*.77f,w,h,paint);paint.setShader(null);
+        paint.setColor(Color.WHITE);paint.setShader(new LinearGradient(0,h*.77f,0,h,base&0x00ffffff,base,Shader.TileMode.CLAMP));c.drawRect(0,h*.77f,w,h,paint);paint.setShader(null);
         removeCallbacks(tick);
         if(active())postDelayed(tick,motion&&(rain||snow)?50:motion&&cloud>.12f?100:60000);
     }
@@ -150,7 +150,7 @@ final class LivingLandscape extends View {
         );
         void draw(Canvas c,Paint p,float w,float h,float time,float cover,float drift,boolean night,boolean heavy){
             shader.setFloatUniform("size",w,h);shader.setFloatUniform("time",time);shader.setFloatUniform("cover",cover);shader.setFloatUniform("drift",drift);shader.setFloatUniform("dark",night?.85f:heavy?.55f:0f);
-            p.setShader(shader);c.drawRect(0,0,w,h,p);p.setShader(null);
+            p.setColor(Color.WHITE);p.setShader(shader);c.drawRect(0,0,w,h,p);p.setShader(null);
         }
     }
 }
