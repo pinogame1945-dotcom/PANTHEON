@@ -67,3 +67,9 @@ Build: JDK 17, Gradle 8.9, Android SDK 35, `gradle :app:assembleDebug`.
 - COLOSSEUM starts with ChatGPT unless explicitly addressed to Mogador, then alternates or follows exact final-line mentions. @YOU/@STOP stop, and at most six AI replies per user turn. Local Stop prevents further relay, but does not cancel a submitted remote job. Queued relay IDs and exact payloads persist transactionally before POST. Unconfirmed POST requires same-ID retry. Foreground-only relay; resume when reopened. No background service or server changes.
 - Delete project or thread with confirmation from menu or list long press. Local records only; remote jobs and data are not deleted. Non-destructive schema v3 migration for remaining history.
 - Recent history from the selected thread is transmitted to the chosen provider; in COLOSSEUM both providers see that thread's context. Payload capped at 16,000 UTF-16 units. Device verification pending.
+
+## v0.12.0 — Living Landscape
+- Home background uses an original layered Canvas scene, local time and forecast sunrise/sunset, weather code, cloud cover, wind and precipitation. Sun/moon position is illustrative, not an astronomical calculation.
+- API 33+ uses an original AGSL cloud shader; older devices, software Canvas and shader errors use a Canvas fallback. Rain/snow, stars and fog are drawn with Canvas. Existing manual theme, temple and other pages are retained.
+- Animated precipitation is capped at 20 FPS, clouds at 10 FPS, static scenes refresh once per minute; animation stops outside the visible/focused window and respects the system animator setting. No Samsung assets or dependencies.
+- Real-device shader appearance, rendering cost and battery impact require validation.
