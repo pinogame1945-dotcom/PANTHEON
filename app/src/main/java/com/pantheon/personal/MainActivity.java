@@ -28,6 +28,8 @@ public class MainActivity extends Activity {
     private void openClipboard(boolean notes){android.content.Intent i=new android.content.Intent(this,ClipboardActivity.class);i.putExtra("dawn",dawn);i.putExtra("notes",notes);startActivity(i);}
     @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(focus)getWindow().getDecorView().postDelayed(()->{if(hasWindowFocus()&&!isFinishing()&&!isDestroyed())ClipboardStore.get(this).capture(this);},150);}
     private boolean weatherPage=false;
+    private int weatherDetailPage=0;
+    private static final String[] DETAIL_TITLES={"詳細情報","風・空の状態","降水量","日の出・日の入り","月の情報","大気質"};
     private android.webkit.WebView radarView;
     private String radarLoadedUrl="";
     private boolean radarExpanded=false;
@@ -48,8 +50,8 @@ public class MainActivity extends Activity {
     private int middle(){return dawn?0xffc98ea7:0xff8d87e8;}
     private int white=0xfff7f8ff, muted=0xffd2d9ec;
     private int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
-    @Override public void onCreate(Bundle b){super.onCreate(b); weather=new Weather(this,this::weatherChanged); if(b!=null){page=b.getInt("page");module=-1;weatherPage=b.getBoolean("weatherPage");} render();}
-    @Override public void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putBoolean("dawn",dawn);b.putInt("page",page);b.putInt("module",module);b.putBoolean("weatherPage",weatherPage);}
+    @Override public void onCreate(Bundle b){super.onCreate(b); weather=new Weather(this,this::weatherChanged); if(b!=null){page=b.getInt("page");module=-1;weatherPage=b.getBoolean("weatherPage");weatherDetailPage=Math.max(0,Math.min(DETAIL_TITLES.length-1,b.getInt("weatherDetailPage")));} render();}
+    @Override public void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putBoolean("dawn",dawn);b.putInt("page",page);b.putInt("module",module);b.putBoolean("weatherPage",weatherPage);b.putInt("weatherDetailPage",weatherDetailPage);}
     @Override public void onBackPressed(){if(weatherPage){weatherPage=false;render();}else if(module>=0){module=-1;render();}else if(page!=0){page=0;render();}else super.onBackPressed();}
     private GradientDrawable rounded(int color,float r){GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(dp(r));return g;}
     private void clickable(View v,int color,float radius,Runnable run){v.setBackground(new RippleDrawable(ColorStateList.valueOf(0x22ffffff),rounded(color,radius),rounded(0xffffffff,radius)));v.setOnClickListener(w->run.run());v.setFocusable(true);}
@@ -141,7 +143,7 @@ public class MainActivity extends Activity {
     }
     private void updateWeatherContent(){
         if(weatherHeroHost==null||weatherForecastHost==null||weatherDetailHost==null)return;
-        String stamp=weather.place+"|"+weather.updated+"|"+weather.timeLabel()+"|"+weather.warnings.summary()+"|"+weather.warnings.complete+"|"+weather.warnings.active.toString()+"|"+weather.busy+"|"+weather.radarUrl()+"|"+System.identityHashCode(weather.data);
+        String stamp=weather.place+"|"+weather.updated+"|"+weather.timeLabel()+"|"+weather.warnings.summary()+"|"+weather.warnings.complete+"|"+weather.warnings.active.toString()+"|"+weather.busy+"|"+weather.radarUrl()+"|"+System.identityHashCode(weather.data)+"|"+System.identityHashCode(weather.air);
         if(stamp.equals(weatherSnapshot))return;weatherSnapshot=stamp;
         getWindow().setStatusBarColor(weatherTop());getWindow().setNavigationBarColor(weatherBase());shell.setBackgroundColor(weatherBase());
         weatherHeroHost.removeAllViews();weatherForecastHost.removeAllViews();weatherDetailHost.removeAllViews();
@@ -153,7 +155,7 @@ public class MainActivity extends Activity {
         LinearLayout originalBody=body;try{body=weatherForecastHost;
         if(weather.data==null){LinearLayout c=card(body);heading(c,weather.busy?"天気を取得中":"現在地の天気",weather.status);TextView b=txt("現在地を取得する",16,white,true);b.setGravity(Gravity.CENTER);add(c,b,48);clickable(b,0x22ffffff,16,()->weather.permission());}
         else{
-            hourly();daily();body=weatherDetailHost;detailWeather();
+            hourly();daily();body=weatherDetailHost;add(body,new WeatherDetailPager(this),-2);
         }
         }finally{body=originalBody;}
         updateRadarLocation();
@@ -177,8 +179,8 @@ public class MainActivity extends Activity {
         weather.permission();if(radarView!=null)radarView.reload();
     }
     private void weatherMenu(View anchor){
-        menu(anchor,new String[]{"天気を更新","風・空の状態","降水量","日の出・日の入り","月の情報","大気質","気象警報・注意報","情報提供元"},new String[]{"refresh","wind","rain","sun","moon","air","warning","external"},i->{
-            switch(i){case 0:refreshWeather();break;case 1:weatherPanel("風・空の状態",this::extraWeather);break;case 2:weatherPanel("降水量",this::precipitationCard);break;case 3:weatherPanel("日の出・日の入り",this::sunCard);break;case 4:weatherPanel("月の情報",this::moonCard);break;case 5:weatherPanel("大気質",this::airCard);break;case 6:weatherPanel("気象警報・注意報",this::warningCard);break;case 7:weatherPanel("情報提供元",this::sourceCard);break;}
+        menu(anchor,new String[]{"天気を更新","気象警報・注意報","情報提供元"},new String[]{"refresh","warning","external"},i->{
+            switch(i){case 0:refreshWeather();break;case 1:weatherPanel("気象警報・注意報",this::warningCard);break;case 2:weatherPanel("情報提供元",this::sourceCard);break;}
         });
     }
     private class WeatherRefreshScroll extends ScrollView{
@@ -206,6 +208,120 @@ public class MainActivity extends Activity {
         LinearLayout root=column();root.setBackgroundColor(weatherBase());LinearLayout close=PantheonHeader.create(this,title,white,dialog::dismiss,null,null);close.setPadding(dp(16),0,dp(16),0);add(root,close,56);
         ScrollView panel=new ScrollView(this);root.addView(panel,new LinearLayout.LayoutParams(-1,0,1));LinearLayout content=column();content.setPadding(dp(16),dp(12),dp(16),dp(16));panel.addView(content,new ScrollView.LayoutParams(-1,-2));
         LinearLayout previous=body;try{body=content;fill.run();}finally{body=previous;}dialog.setContentView(root);dialog.show();if(dialog.getWindow()!=null)dialog.getWindow().setLayout(-1,-1);
+    }
+    /** One native card, six independently measured pages. No horizontal gesture
+     * is taken away from the precipitation chart or a vertical parent scroll. */
+    private final class WeatherDetailPager extends LinearLayout {
+        private final LinearLayout content, indicators;
+        private final int slop;
+        private final Rect hit=new Rect();
+        private float downX,downY;
+        private boolean tracking,dragging,vertical,chartGesture;
+        private int pointerId=-1;
+
+        WeatherDetailPager(Context context){
+            super(context);setOrientation(VERTICAL);
+            setPadding(dp(20),dp(18),dp(20),dp(8));
+            setBackground(rounded(0x25000000,24));
+            setClipChildren(true);setClipToPadding(true);
+            slop=ViewConfiguration.get(context).getScaledTouchSlop();
+            content=column();addView(content,new LinearLayout.LayoutParams(-1,-2));
+            indicators=row();indicators.setGravity(Gravity.CENTER);
+            addView(indicators,new LinearLayout.LayoutParams(-1,dp(44)));
+            showPage(weatherDetailPage,0);
+        }
+        private void showPage(int index,int direction){
+            if(index<0||index>=DETAIL_TITLES.length)return;
+            weatherDetailPage=index;
+            content.animate().cancel();content.setTranslationX(0);content.setAlpha(1);
+            content.removeAllViews();
+            // Reuse all existing metric builders; only unwrap their outer card.
+            LinearLayout staging=column(), previous=body;
+            try{
+                body=staging;
+                switch(index){
+                    case 0:detailWeather();break;
+                    case 1:extraWeather();break;
+                    case 2:precipitationCard();break;
+                    case 3:sunCard();break;
+                    case 4:moonCard();break;
+                    case 5:airCard();break;
+                }
+            }finally{body=previous;}
+            if(staging.getChildCount()>0){
+                View page=staging.getChildAt(0);staging.removeView(page);
+                page.setBackground(null);page.setPadding(0,0,0,0);
+                content.addView(page,new LinearLayout.LayoutParams(-1,-2));
+            }
+            indicators.removeAllViews();
+            for(int i=0;i<DETAIL_TITLES.length;i++){
+                final int pageIndex=i;
+                FrameLayout touch=new FrameLayout(getContext());
+                touch.setContentDescription(DETAIL_TITLES[i]+"、"+(i+1)+"/"+DETAIL_TITLES.length);
+                touch.setSelected(i==index);
+                View dot=new View(getContext());int d=dp(i==index?8:7);
+                dot.setBackground(rounded(i==index?white:0x55ffffff,8));
+                touch.addView(dot,new FrameLayout.LayoutParams(d,d,Gravity.CENTER));
+                indicators.addView(touch,new LinearLayout.LayoutParams(0,-1,1));
+                touch.setOnClickListener(v->{if(pageIndex!=weatherDetailPage)showPage(pageIndex,Integer.compare(pageIndex,weatherDetailPage));});
+                touch.setFocusable(true);
+            }
+            if(direction!=0){
+                if(android.animation.ValueAnimator.areAnimatorsEnabled()){
+                    content.setTranslationX(dp(18)*direction);content.setAlpha(.65f);
+                    content.animate().translationX(0).alpha(1).setDuration(160).start();
+                }
+                announceForAccessibility(DETAIL_TITLES[index]+"、"+(index+1)+"/"+DETAIL_TITLES.length);
+            }
+        }
+        private boolean onChart(MotionEvent e){
+            View chart=content.findViewWithTag("weather-precipitation-chart");
+            return chart!=null&&chart.getGlobalVisibleRect(hit)&&hit.contains((int)e.getRawX(),(int)e.getRawY());
+        }
+        private void resetGesture(){
+            if(dragging&&getParent()!=null)getParent().requestDisallowInterceptTouchEvent(false);
+            tracking=false;dragging=false;vertical=false;chartGesture=false;pointerId=-1;
+        }
+        @Override public boolean dispatchTouchEvent(MotionEvent e){
+            int action=e.getActionMasked();
+            if(action==MotionEvent.ACTION_DOWN){
+                resetGesture();downX=e.getX();downY=e.getY();pointerId=e.getPointerId(0);
+                chartGesture=onChart(e);tracking=!chartGesture;
+                super.dispatchTouchEvent(e);return true;
+            }
+            if(action==MotionEvent.ACTION_POINTER_DOWN){
+                if(dragging){resetGesture();return true;}
+                tracking=false;vertical=true;return super.dispatchTouchEvent(e);
+            }
+            if(action==MotionEvent.ACTION_MOVE&&tracking&&!vertical){
+                int p=e.findPointerIndex(pointerId);
+                if(p<0){resetGesture();return super.dispatchTouchEvent(e);}
+                float dx=e.getX(p)-downX,dy=e.getY(p)-downY;
+                if(!dragging){
+                    if(Math.abs(dy)>slop&&Math.abs(dy)>Math.abs(dx)*1.2f)vertical=true;
+                    else if(Math.abs(dx)>slop&&Math.abs(dx)>Math.abs(dy)*1.35f){
+                        MotionEvent cancel=MotionEvent.obtain(e);cancel.setAction(MotionEvent.ACTION_CANCEL);
+                        super.dispatchTouchEvent(cancel);cancel.recycle();
+                        dragging=true;if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);
+                    }
+                }
+                if(dragging)return true;
+            }
+            if(action==MotionEvent.ACTION_UP&&dragging){
+                float dx=e.getX()-downX,dy=e.getY()-downY;
+                int next=weatherDetailPage;
+                if(Math.abs(dx)>=dp(48)&&Math.abs(dx)>Math.abs(dy)*1.15f)next+=dx<0?1:-1;
+                resetGesture();
+                if(next>=0&&next<DETAIL_TITLES.length&&next!=weatherDetailPage)showPage(next,Integer.compare(next,weatherDetailPage));
+                return true;
+            }
+            if(action==MotionEvent.ACTION_CANCEL||action==MotionEvent.ACTION_UP){
+                if(dragging){resetGesture();return true;}
+                resetGesture();
+            }
+            return super.dispatchTouchEvent(e);
+        }
+        @Override public boolean onTouchEvent(MotionEvent e){return true;}
     }
     private void detailWeather(){
             LinearLayout c=card(body);heading(c,"詳細情報","現在の予測値");
@@ -240,7 +356,7 @@ public class MainActivity extends Activity {
         LinearLayout c=card(body);heading(c,"降水量","今後24時間・1時間ごとの予測量");
         pair(c,"今日の総降水量",Weather.decimal(weather.value("daily","precipitation_sum",0),"mm"),"降水時間",Weather.duration(weather.value("daily","precipitation_hours",0)*3600));
         int start=weather.firstHour(),n=Math.min(24,weather.count("hourly")-start);if(n<=0)return;
-        HorizontalScrollView hs=new HorizontalScrollView(this);hs.setHorizontalScrollBarEnabled(false);add(c,hs,-2);LinearLayout cols=row();cols.setGravity(Gravity.BOTTOM);hs.addView(cols,new HorizontalScrollView.LayoutParams(-2,-2));
+        HorizontalScrollView hs=new HorizontalScrollView(this);hs.setTag("weather-precipitation-chart");hs.setHorizontalScrollBarEnabled(false);add(c,hs,-2);LinearLayout cols=row();cols.setGravity(Gravity.BOTTOM);hs.addView(cols,new HorizontalScrollView.LayoutParams(-2,-2));
         double max=1;for(int i=0;i<n;i++){double v=weather.value("hourly","precipitation",start+i);if(Double.isFinite(v))max=Math.max(max,v);}
         for(int i=0;i<n;i++){double v=weather.value("hourly","precipitation",start+i);LinearLayout col=column();col.setGravity(Gravity.CENTER_HORIZONTAL);cols.addView(col,new LinearLayout.LayoutParams(dp(48),-2));TextView amount=txt(Weather.decimal(v,""),11,muted,false);amount.setGravity(Gravity.CENTER);add(col,amount,-2);FrameLayout slot=new FrameLayout(this);add(col,slot,70);if(Double.isFinite(v)&&v>0){View bar=new View(this);bar.setBackground(rounded(0xff78bdf2,4));FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(dp(16),Math.max(dp(2),(int)(dp(66)*v/max)),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);slot.addView(bar,bp);}else if(Double.isFinite(v)){View line=new View(this);line.setBackgroundColor(0xff78bdf2);slot.addView(line,new FrameLayout.LayoutParams(dp(16),dp(1),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL));}space(col,6);TextView time=txt(Weather.clock(weather.item("hourly","time",start+i)),11,muted,false);time.setGravity(Gravity.CENTER);add(col,time,-2);}
         space(c,10);add(c,txt("単位：mm / 時間",12,muted,false),-2);
