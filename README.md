@@ -79,3 +79,7 @@ Build: JDK 17, Gradle 8.9, Android SDK 35, `gradle :app:assembleDebug`.
 - Shared home and weather-detail scene renderer. Weather codes map to clear, partly cloudy, overcast, fog, rain, snow, thunder; sunrise/sunset and local time choose the palette. Original manual color toggle remains a tint. Scene is adapted to the existing hero aspect ratio; Python and Java random generators differ, so this is not pixel-identical to the prototype.
 - Generate on one background worker with cancellation on detach, maximum 900px width and 10 MiB LRU cache. Daytime sun moves in 12 time buckets; detailed clouds/terrain are cached, lightweight cloud/fog overlays and particles animate at up to 10/20 FPS while visible; occasional lightning uses a local bolt, not full-screen flashing. Reduced motion uses static effects. No continuous per-frame mesh rasterization.
 - Build and real device visual parity, responsiveness, GPU/CPU usage and battery must be verified.
+
+## v0.14.0
+- Remove manual moon/sun theme button; keep automatic time/weather palette and header spacing.
+- Reuse the last generated frame in memory or an app-private single-file cache when palette matches. On first load or cache miss draw a cheap mountain silhouette instead of an empty gradient; crossfade to the detailed scene for 240 ms, respecting reduced motion. No bundled images. Device verification pending.
