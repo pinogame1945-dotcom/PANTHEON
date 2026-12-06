@@ -6,7 +6,6 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
-import android.view.WindowManager;
 import android.webkit.*;
 import android.widget.*;
 import java.io.*;
@@ -19,17 +18,21 @@ public final class GatePreviewActivity extends Activity {
     private static final String PREFIX = "assets/public/";
     private static final String CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; "
             + "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
-            + "font-src 'self' data:; connect-src 'none'; form-action 'none'; "
+            + "font-src 'self' data:; connect-src 'self'; form-action 'none'; "
             + "frame-src 'none'; object-src 'none'; worker-src 'none'; base-uri 'none'";
     private static boolean suffixSet;
     private WebView web;
     private ZipFile apk;
     private TextView status;
+    private final java.util.concurrent.atomic.AtomicInteger localHits = new java.util.concurrent.atomic.AtomicInteger();
+    private final java.util.concurrent.atomic.AtomicInteger localMisses = new java.util.concurrent.atomic.AtomicInteger();
+    private final java.util.concurrent.atomic.AtomicInteger blockedRequests = new java.util.concurrent.atomic.AtomicInteger();
+    private int consoleErrors;
+    private String lastErrorType = "なし";
     private int dp(float v) { return PantheonHeader.dp(this,v); }
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         int color=0xff102c60;
         getWindow().setStatusBarColor(color);
         getWindow().setNavigationBarColor(color);
@@ -73,7 +76,7 @@ public final class GatePreviewActivity extends Activity {
                     return !local(r.getUrl());
                 }
                 @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){
-                    if(!"GET".equals(r.getMethod())||!local(r.getUrl()))return denied();
+                    if(!"GET".equals(r.getMethod())||!local(r.getUrl())){blockedRequests.incrementAndGet();return denied();}
                     return asset(r.getUrl());
                 }
                 @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){
@@ -84,6 +87,29 @@ public final class GatePreviewActivity extends Activity {
                     if(r.isForMainFrame())status.setText("描画失敗・ネットワークは無効");
                 }
             });
+            web.setWebChromeClient(new WebChromeClient(){
+                @Override public boolean onConsoleMessage(ConsoleMessage message){
+                    if(message.messageLevel()==ConsoleMessage.MessageLevel.ERROR){
+                        consoleErrors++;
+                        String m=message.message().toLowerCase(Locale.ROOT);
+                        if(m.contains("failed to fetch"))lastErrorType="Fetch失敗";
+                        else if(m.contains("content security policy"))lastErrorType="CSP制限";
+                        else if(m.contains("not implemented")||m.contains("capacitor"))lastErrorType="ネイティブ機能依存";
+                        else if(m.contains("storage"))lastErrorType="Storage";
+                        else lastErrorType="その他JavaScriptエラー";
+                    }
+                    return true;
+                }
+            });
+            Button diagnostics=new Button(this);
+            diagnostics.setText("描画診断");
+            diagnostics.setOnClickListener(v->new android.app.AlertDialog.Builder(this)
+                .setTitle("GATE オフライン診断")
+                .setMessage("ローカル読込成功: "+localHits.get()+"\nローカル未発見: "+localMisses.get()
+                    +"\n遮断リクエスト: "+blockedRequests.get()+"\nJSエラー: "+consoleErrors
+                    +"\n直近分類: "+lastErrorType+"\n外部通信は禁止のままです。")
+                .setPositiveButton("閉じる",null).show());
+            root.addView(diagnostics,new LinearLayout.LayoutParams(-1,dp(44)));
             LinearLayout routes=new LinearLayout(this);
             for(String[] pair:new String[][]{{"ホーム","/"},{"ログイン","/auth/login/"},{"店舗","/favorite-studio/"}}){
                 Button b=new Button(this);b.setText(pair[0]);
@@ -110,7 +136,8 @@ public final class GatePreviewActivity extends Activity {
         try {
             ZipEntry e=apk.getEntry(PREFIX+name);
             if(e==null&&!name.contains("."))e=apk.getEntry(PREFIX+name+"/index.html");
-            if(e==null||e.isDirectory()||e.getSize()<0||e.getSize()>16L*1024*1024)return denied();
+            if(e==null||e.isDirectory()||e.getSize()<0||e.getSize()>16L*1024*1024){localMisses.incrementAndGet();return denied();}
+            localHits.incrementAndGet();
             String mime=mime(e.getName());
             Map<String,String> headers=new HashMap<>();
             headers.put("Content-Security-Policy",CSP);
