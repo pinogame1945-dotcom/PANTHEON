@@ -27,7 +27,7 @@ final class GateRepository {
     }
     static synchronized Result refresh(Context c){return execute(c,null,null,false);}
     static synchronized Result collect(Context c){
-        if(!collecting(c))return new Result(null,"定期取得停止中","",saved(c));
+        if(Thread.currentThread().isInterrupted()||!collecting(c))return new Result(null,"定期取得停止中","",saved(c));
         return execute(c,null,null,false);
     }
     static synchronized Result logout(Context c){return execute(c,null,null,true);}
@@ -44,11 +44,12 @@ final class GateRepository {
                 result=client.loginAndFetch(email,password);
                 store.save(client.exportSession());
             }else{
-                JSONObject saved=store.load();if(saved==null)return new Result(null,"⋮ から混雑情報にログインしてください","",false);
+                JSONObject saved=store.load();if(saved==null){setCollecting(c,false);return new Result(null,"⋮ から混雑情報にログインしてください","",false);}
                 client.restoreSession(saved);restored=true;
                 result=client.resumeAndFetch();
                 store.save(client.exportSession());
             }
+            if(!store.exists())setCollecting(c,false);
             if(result!=null){
                 try(GateHistory history=new GateHistory(c)){history.record(result);}
                 catch(Exception e){message="取得完了（履歴保存失敗）";}
