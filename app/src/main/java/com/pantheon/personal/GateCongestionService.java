@@ -52,7 +52,7 @@ public final class GateCongestionService extends AccessibilityService {
         if(root==null){result("公式アプリの画面を取得できません");return;}
         if(!TARGET.contentEquals(root.getPackageName()==null?"":root.getPackageName())){root.recycle();result("FIT PLACEの混雑画面を開いてください");return;}
         armedAt=-1;
-        ArrayList<String> visible=new ArrayList<>();
+        ArrayList<GateCongestionCards.Item> visible=new ArrayList<>();
         ArrayDeque<AccessibilityNodeInfo> queue=new ArrayDeque<>();
         queue.add(root);
         int seen=0;
@@ -66,8 +66,11 @@ public final class GateCongestionService extends AccessibilityService {
                     if(android.os.Build.VERSION.SDK_INT>=34&&n.isAccessibilityDataSensitive())continue;
                     if(n.isVisibleToUser()){
                         CharSequence t=n.getText(),d=n.getContentDescription();
-                        if(t!=null&&t.length()<=240)visible.add(t.toString());
-                        if(d!=null&&d.length()<=240&&(t==null||!d.toString().contentEquals(t)))visible.add(d.toString());
+                        android.graphics.Rect bounds=new android.graphics.Rect();
+                        n.getBoundsInScreen(bounds);
+                        if(t!=null&&t.length()<=240)visible.add(new GateCongestionCards.Item(t.toString(),bounds.left,bounds.top,bounds.right,bounds.bottom));
+                        if(d!=null&&d.length()<=240&&(t==null||!d.toString().contentEquals(t)))
+                            visible.add(new GateCongestionCards.Item(d.toString(),bounds.left,bounds.top,bounds.right,bounds.bottom));
                     }
                     for(int i=0;i<n.getChildCount();i++){
                         if(queue.size()+seen>=600){truncated=true;break;}
@@ -78,19 +81,26 @@ public final class GateCongestionService extends AccessibilityService {
             }
         }catch(RuntimeException e){result("画面読み取り失敗");return;}
         finally{while(!queue.isEmpty())queue.removeFirst().recycle();}
-        if(truncated){result("画面が大きすぎます。店舗1件の混雑画面で再試行");return;}
-        GateCongestionParser.Result parsed=GateCongestionParser.parse(visible);
+        if(truncated){result("画面が大きすぎます。混雑画面で再試行");return;}
+        GateCongestionCards.Result parsed=GateCongestionCards.parse(visible);
         visible.clear();
-        if(!parsed.success()){result("ambiguous".equals(parsed.status)?"複数候補あり。店舗1件の画面で再試行":"混雑表示を認識できません");return;}
+        if(!parsed.success()){result("店舗カードの対応付け未確定: "+parsed.status);return;}
         try{
             JSONObject json=new JSONObject();
             json.put("source","fitplace_visible_ui");
             json.put("captured_at_ms",System.currentTimeMillis());
-            json.put("condition",parsed.condition);
-            json.put("count",parsed.count==null?JSONObject.NULL:parsed.count);
-            json.put("store",parsed.store==null?JSONObject.NULL:parsed.store);
-            p.edit().putString("latest",json.toString()).putString("last_status","取得成功").apply();
-            Toast.makeText(this,"GATE: 混雑情報を取得",Toast.LENGTH_SHORT).show();
+            json.put("schema_version",2);
+            org.json.JSONArray stores=new org.json.JSONArray();
+            for(GateCongestionCards.Row row:parsed.rows){
+                JSONObject entry=new JSONObject();
+                entry.put("store",row.store);entry.put("count",row.count);
+                entry.put("condition",row.condition);
+                entry.put("displayed_update_time",row.updated==null?JSONObject.NULL:row.updated);
+                stores.put(entry);
+            }
+            json.put("stores",stores);
+            p.edit().putString("latest",json.toString()).putString("last_status","取得成功: "+parsed.rows.size()+"店舗").apply();
+            Toast.makeText(this,"GATE: "+parsed.rows.size()+"店舗の混雑情報を取得",Toast.LENGTH_SHORT).show();
         }catch(org.json.JSONException e){result("データ保存失敗");}
     }
 }
