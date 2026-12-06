@@ -29,7 +29,7 @@ final class FitPlaceClient {
     void resetDiagnostics(){steps.clear();}
     boolean authenticated(){return authenticated&&!closed;}
     private JSONObject request(String method,String path,JSONObject body)throws IOException,JSONException{
-        if(closed)throw new Failure("セッション終了");
+        if(closed||Thread.currentThread().isInterrupted())throw new Failure("セッション終了");
         if(!(("GET".equals(method)&&Arrays.asList("/status","/wp-studio/favorite?limit=3").contains(path))
             ||("POST".equals(method)&&Arrays.asList("/account/login","/account/logout").contains(path))))
             throw new Failure("未許可の操作");
