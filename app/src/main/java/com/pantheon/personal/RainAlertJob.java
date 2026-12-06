@@ -47,7 +47,7 @@ public final class RainAlertJob extends JobService {
             .setMessage((on?"現在ON":"現在OFF")+"\n"+status+"\n\n気象庁の30分先までの降水予測を照合します。前面は5分ごと、バックグラウンドは最短15分間隔（遅延あり）。常時位置情報を許可しない場合は前面のみ。雨・雪の区別はできません。")
             .setPositiveButton(on?"OFFにする":"ONにする",(d,w)->{
                 synchronized(RainAlertJob.class){
-                    prefs(a).edit().putBoolean("enabled",!on).putLong("session",System.currentTimeMillis()).remove("lastSent").apply();
+                    prefs(a).edit().putBoolean("enabled",!on).putLong("session",System.currentTimeMillis()).remove("lastSent1").remove("lastSent2").remove("lastSent3").apply();
                     lastCheck=0;
                 }
                 if(on){NotificationManager n=a.getSystemService(NotificationManager.class);if(n!=null)n.cancel(NOTIFICATION);}
@@ -115,11 +115,12 @@ public final class RainAlertJob extends JobService {
     private static synchronized void publish(Context c,RainAlertPolicy.Event e,Location l,long session,BooleanSupplier cancelled,long now){
         if(!allowed(c,session,cancelled))return;
         SharedPreferences p=prefs(c);
-        long lastSent=p.getLong("lastSent",0);
+        String key=Integer.toString(e.kind==RainAlertPolicy.PREDICTED?RainAlertPolicy.START:e.kind);
+        long lastSent=p.getLong("lastSent"+key,0);
         float[] distance=new float[1];
         if(lastSent>0)Location.distanceBetween(l.getLatitude(),l.getLongitude(),
-            Double.longBitsToDouble(p.getLong("lastLat",0)),Double.longBitsToDouble(p.getLong("lastLon",0)),distance);
-        if(lastSent>0&&distance[0]<2000&&RainAlertPolicy.duplicate(lastSent,p.getLong("lastAt",0),p.getInt("lastKind",0),e,now))return;
+            Double.longBitsToDouble(p.getLong("lastLat"+key,0)),Double.longBitsToDouble(p.getLong("lastLon"+key,0)),distance);
+        if(lastSent>0&&distance[0]<2000&&RainAlertPolicy.duplicate(lastSent,p.getLong("lastAt"+key,0),p.getInt("lastKind"+key,0),e,now))return;
         NotificationManager n=c.getSystemService(NotificationManager.class);
         NotificationChannel ch=new NotificationChannel(CHANNEL,"天気 · 降雨接近",NotificationManager.IMPORTANCE_DEFAULT);
         ch.setDescription("気象庁の降水ナウキャストに基づく降水予測");n.createNotificationChannel(ch);
@@ -133,7 +134,7 @@ public final class RainAlertJob extends JobService {
             .setContentText(body).setStyle(new Notification.BigTextStyle().bigText(body+"\n出典：気象庁（PANTHEONによる判定）"))
             .setContentIntent(open).setAutoCancel(true).build();
         n.notify(NOTIFICATION,note);
-        p.edit().putLong("lastSent",now).putLong("lastAt",e.at).putInt("lastKind",e.kind)
-            .putLong("lastLat",Double.doubleToLongBits(l.getLatitude())).putLong("lastLon",Double.doubleToLongBits(l.getLongitude())).apply();
+        p.edit().putLong("lastSent"+key,now).putLong("lastAt"+key,e.at).putInt("lastKind"+key,e.kind)
+            .putLong("lastLat"+key,Double.doubleToLongBits(l.getLatitude())).putLong("lastLon"+key,Double.doubleToLongBits(l.getLongitude())).apply();
     }
 }
