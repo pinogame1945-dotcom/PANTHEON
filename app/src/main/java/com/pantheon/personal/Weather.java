@@ -34,8 +34,9 @@ final class Weather {
     String airStatus="未取得";
     String place="現在地", status="位置情報を許可すると天気を表示します";
     long updated=0, lastAttempt=0;
-    boolean busy=false, stopped=false;
-    int generation=0;
+    boolean busy=false;
+    volatile boolean stopped=false;
+    volatile int generation=0;
     LocationListener listener;
     Runnable timeout;
     Weather(Activity a,Runnable changed) {
@@ -217,6 +218,7 @@ final class Weather {
                 if(loc.hasAccuracy()&&loc.getAccuracy()<=500&&System.currentTimeMillis()-loc.getTime()<300000){
                     JSONObject observation=JmaNowcast.fetch(lat,lon);
                     if(observation!=null)forecast.put(JmaNowcast.KEY,observation);
+                    RainAlertJob.foreground(activity,loc,observation,()->!stopped&&generation==token);
                 }
 
                 main.post(()->{
