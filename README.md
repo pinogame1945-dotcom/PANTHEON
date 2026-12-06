@@ -1,6 +1,6 @@
 # PANTHEON
 
-**Current version: v0.35.9** — Android personal dashboard and AI orchestration app.
+**Current version: v0.35.10** — Android personal dashboard and AI orchestration app.
 
 ## Current features
 
@@ -261,3 +261,7 @@ Build: JDK 17, Gradle 8.9, Android SDK 35, `gradle :app:assembleDebug`.
 - Separate, non-exported API experiment activity in its own process. Manual own-account email login, initial status, login, authenticated status, favorite studio GET, optional explicit logout. Based on v2.1.0 bundled client; current API compatibility and provider permission are not established. User must confirm permitted use before connection. No automatic retry, registration, membership mutation, third-party account token retrieval, impersonation or TLS override.
 - HTTPS fixed host and paths, redirects disabled, bounded JSON, in-memory private cookie jar and CSRF, no stored email/password/session. Password field clears on submission. Closing screen discards local session (does not automatically revoke server session); explicit logout is separate. No raw responses, cookies or tokens in diagnostics. Only normalized congestion JSON is copyable. Existing QR, offline preview and accessibility capture unchanged.
 - Static configuration test added; live account flow and Android runtime are unverified. The API is not published as a third-party integration.
+
+
+## v0.35.10 — GATE API error diagnostics
+- Inspect bounded JSON error responses (32 KiB), report restricted error code format, coarse message classification and presence of submessages; never display raw response or authentication values. Record presence of user/CSRF and cookie count after successful status calls. No change to login requests, TLS, permission checks or retry policy. Live behavior unverified.
