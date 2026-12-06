@@ -28,6 +28,9 @@ public final class GatePreviewActivity extends Activity {
     private final java.util.concurrent.atomic.AtomicInteger localMisses = new java.util.concurrent.atomic.AtomicInteger();
     private final java.util.concurrent.atomic.AtomicInteger blockedRequests = new java.util.concurrent.atomic.AtomicInteger();
     private int consoleErrors;
+    private int fontWarnings;
+    private boolean staticMode;
+    private final Map<String,Integer> jsLocations=new TreeMap<>();
     private final Map<String,Integer> errorKinds=new TreeMap<>();
     private final Map<String,Integer> missingKinds=new TreeMap<>();
     private String lastErrorType = "なし";
@@ -105,7 +108,21 @@ public final class GatePreviewActivity extends Activity {
                                 if(m.contains("\""+directive)||m.contains("'"+directive)||m.contains(directive+" ")) {kind="CSP "+directive;break;}
                             }
                         }
-                        increment(errorKinds,kind);
+                        if("CSP font-src".equals(kind)){
+                            fontWarnings++;
+                        }else{
+                            increment(errorKinds,kind);
+                            if(!kind.startsWith("CSP")){
+                                String detail=errorDetail(m);
+                                Uri source=Uri.parse(message.sourceId()==null?"":message.sourceId());
+                                String name=source.getLastPathSegment();
+                                if(local(source)&&name!=null&&name.matches("[A-Za-z0-9_-]{1,80}\\.(js|mjs)"))
+                                    detail+=" @ "+name+":"+Math.max(0,message.lineNumber());
+                                synchronized(jsLocations){
+                                    if(jsLocations.containsKey(detail)||jsLocations.size()<12)increment(jsLocations,detail);
+                                }
+                            }
+                        }
                     }
                     return true;
                 }
@@ -115,10 +132,26 @@ public final class GatePreviewActivity extends Activity {
             diagnostics.setOnClickListener(v->new android.app.AlertDialog.Builder(this)
                 .setTitle("GATE オフライン診断")
                 .setMessage("ローカル読込成功: "+localHits.get()+"\nローカル未発見: "+localMisses.get()
-                    +"\n遮断リクエスト: "+blockedRequests.get()+"\nJSエラー: "+consoleErrors
-                    +"\n直近分類: "+lastErrorType+"\n\nJS分類（累積）:\n"+summary(errorKinds)+"\n未発見の種類:\n"+summary(missingKinds)+"\n外部通信は禁止のままです。")
+                    +"\n遮断リクエスト: "+blockedRequests.get()+"\n非フォントエラー: "+(consoleErrors-fontWarnings)+"\nフォント制限: "+fontWarnings
+                    +"\n直近分類: "+lastErrorType+"\n\nJS分類（累積）:\n"+summary(errorKinds)+"\nJS詳細（分類・ローカル位置のみ）:\n"+summary(jsLocations)+"\n未発見の種類:\n"+summary(missingKinds)+"\n外部通信は禁止のままです。")
                 .setPositiveButton("閉じる",null).show());
             root.addView(diagnostics,new LinearLayout.LayoutParams(-1,dp(44)));
+            Button mode=new Button(this);
+            mode.setText("静的HTML表示に切替");
+            mode.setOnClickListener(v->{
+                String url=web.getUrl();
+                staticMode=!staticMode;
+                web.stopLoading();
+                web.getSettings().setJavaScriptEnabled(!staticMode);
+                mode.setText(staticMode?"JavaScript表示に切替":"静的HTML表示に切替");
+                localHits.set(0);localMisses.set(0);blockedRequests.set(0);
+                consoleErrors=0;fontWarnings=0;lastErrorType="なし";
+                synchronized(errorKinds){errorKinds.clear();}
+                synchronized(missingKinds){missingKinds.clear();}
+                synchronized(jsLocations){jsLocations.clear();}
+                web.loadUrl(url!=null&&local(Uri.parse(url))?url:ORIGIN+"/");
+            });
+            root.addView(mode,new LinearLayout.LayoutParams(-1,dp(44)));
             LinearLayout routes=new LinearLayout(this);
             for(String[] pair:new String[][]{{"ホーム","/"},{"ログイン","/auth/login/"},{"店舗","/favorite-studio/"}}){
                 Button b=new Button(this);b.setText(pair[0]);
@@ -166,6 +199,18 @@ public final class GatePreviewActivity extends Activity {
             for(Map.Entry<String,Integer> e:map.entrySet())b.append(e.getKey()).append(": ").append(e.getValue()).append("\n");
             return b.toString();
         }
+    }
+    private static String errorDetail(String m){
+        if(m.contains("failed to fetch")||m.contains("networkerror"))return "Fetch/NetworkError";
+        if(m.contains("securityerror")||m.contains("access is denied"))return "SecurityError";
+        if(m.contains("localstorage")||m.contains("sessionstorage")||m.contains("indexeddb"))return "Storage";
+        if(m.contains("not implemented")||m.contains("capacitor"))return "Native plugin dependency";
+        if(m.contains("referenceerror"))return "ReferenceError";
+        if(m.contains("typeerror"))return "TypeError";
+        if(m.contains("syntaxerror"))return "SyntaxError";
+        if(m.contains("rangeerror"))return "RangeError";
+        if(m.contains("unhandled")||m.contains("promise"))return "Promise rejection";
+        return "Other JS error";
     }
     private static String assetKind(String name){
         if(name.startsWith("_nuxt/builds/meta/"))return "Nuxt build meta";
