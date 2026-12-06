@@ -17,10 +17,18 @@ for required in ['https://mypage.fitplace.jp/', 'setDomStorageEnabled(true)',
                  'setAllowContentAccess(false)', 'CookieManager.getInstance().flush()',
                  'FLAG_SECURE', 'request.isForMainFrame()', 'view.stopLoading()']:
     assert required in gate, required
-for forbidden in ['addJavascriptInterface(', 'evaluateJavascript(', 'handler.proceed(',
+for forbidden in ['addJavascriptInterface(', 'handler.proceed(',
                   'removeAllCookies(', 'clearHistory(', 'setWebContentsDebuggingEnabled(true)']:
     assert forbidden not in gate, forbidden
 print("GATE navigation, manifest and WebView configuration PASS")
 
-for required in ["setFocused(!focused)", "FLAG_KEEP_SCREEN_ON", "setBuiltInZoomControls(true)", "attrs.screenBrightness=enabled?0.85f:normalBrightness", "if(focused)setFocused(false)", "GateApiActivity.class"]:
+for required in ["stopCardMode(); else openCard()", "FLAG_KEEP_SCREEN_ON", "setBuiltInZoomControls(true)", "attrs.screenBrightness=enabled?0.85f:normalBrightness", "if(focused)setFocused(false)", "GateApiActivity.class"]:
     assert required in gate, required
+
+# Only the two fixed presentation scripts may be evaluated; no JavaScript bridge.
+assert gate.count("web.evaluateJavascript(") == 2
+for required in ["CARD_PROBE+\"(\"+allowClick+\")\"", "evaluateJavascript(CLEAR_PRESENTATION,null)", "button[data-testid=", ".qr-container > img", "button.click()", "location.origin !== 'https://mypage.fitplace.jp'", "location.pathname !== '/'", "if(probing)return", "attempts>=24", "autoOpen=false;cancelProbe()", "handler.postDelayed", "style.remove()", "boolean reopen=focused||autoOpen"]:
+    assert required in gate, required
+for forbidden in ["document.cookie", "localStorage", "sessionStorage", ".src", "toDataURL", "fetch(", "XMLHttpRequest", "innerHTML"]:
+    assert forbidden not in gate, forbidden
+print("GATE card presentation static checks PASS")
