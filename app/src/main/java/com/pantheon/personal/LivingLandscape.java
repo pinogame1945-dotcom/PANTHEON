@@ -15,18 +15,31 @@ import java.util.concurrent.*;
 
 final class LivingLandscape extends View {
     private static final ExecutorService WORK=Executors.newSingleThreadExecutor(r->{
-        Thread t=new Thread(()->{android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);r.run();},"pantheon-landscape");
-        t.setDaemon(true);return t;
+        Thread t=new Thread(()->{
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+            r.run();
+        },"pantheon-landscape");
+        t.setDaemon(true);
+        return t;
     });
     // Generated bitmaps only; no bundled background assets. Cache is bounded by bytes.
-    private static final LruCache<String,Bitmap> CACHE=new LruCache<String,Bitmap>(10*1024*1024){
-        @Override protected int sizeOf(String key,Bitmap b){return b.getAllocationByteCount();}
+    private static final LruCache<String,Bitmap> CACHE=new LruCache<String,Bitmap>(10*1024*1024) {
+        @Override protected int sizeOf(String key,Bitmap b) {
+            return b.getAllocationByteCount();
+        }
     };
     private static volatile LastFrame lastFrame;
     private static final class LastFrame {
-        final int top,base; final Bitmap bitmap;
-        LastFrame(int top,int base,Bitmap bitmap){this.top=top;this.base=base;this.bitmap=bitmap;}
-        boolean matches(int t,int b){return top==t&&base==b;}
+        final int top,base;
+        final Bitmap bitmap;
+        LastFrame(int top,int base,Bitmap bitmap) {
+            this.top=top;
+            this.base=base;
+            this.bitmap=bitmap;
+        }
+        boolean matches(int t,int b) {
+            return top==t&&base==b;
+        }
     }
     private final Weather weather;
     private final int top,base;
@@ -49,56 +62,100 @@ final class LivingLandscape extends View {
     private float cloud,wind,drift,amount;
     private final long start=SystemClock.uptimeMillis();
 
-    LivingLandscape(Context c,Weather weather,boolean dawn,int top,int base){
-        super(c);this.weather=weather;this.top=top;this.base=base;
+    LivingLandscape(Context c,Weather weather,boolean dawn,int top,int base) {
+        super(c);
+        this.weather=weather;
+        this.top=top;
+        this.base=base;
         disk=new AtomicFile(new File(c.getCacheDir(),"procedural-last-v1.cache"));
-        LastFrame f=lastFrame;if(f!=null&&f.matches(top,base))scene=f.bitmap;
-        Random random=new Random(934);for(int i=0;i<particles.length;i++)particles[i]=random.nextFloat();
+        LastFrame f=lastFrame;
+        if(f!=null&&f.matches(top,base))scene=f.bitmap;
+        Random random=new Random(934);
+        for(int i=0;i<particles.length;i++)particles[i]=random.nextFloat();
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
-    static LocalDateTime now(Weather w){
-        try{return LocalDateTime.now(ZoneId.of(w.data.optString("timezone")));}catch(Exception ignored){return LocalDateTime.now();}
+    static LocalDateTime now(Weather w) {
+        try {
+            return LocalDateTime.now(ZoneId.of(w.data.optString("timezone")));
+        } catch(Exception ignored) {
+            return LocalDateTime.now();
+        }
     }
-    static float daylight(Weather w,LocalDateTime now){
+    static float daylight(Weather w,LocalDateTime now) {
         LocalDateTime rise=now.toLocalDate().atTime(6,0),set=now.toLocalDate().atTime(18,0);
-        try{
+        try {
             LocalDateTime a=LocalDateTime.parse(w.item("daily","sunrise",0)),b=LocalDateTime.parse(w.item("daily","sunset",0));
-            if(a.toLocalDate().equals(now.toLocalDate())&&b.isAfter(a)){rise=a;set=b;}
-        }catch(Exception ignored){}
+            if(a.toLocalDate().equals(now.toLocalDate())&&b.isAfter(a)) {
+                rise=a;
+                set=b;
+            }
+        } catch(Exception ignored) {}
         return (float)((double)Duration.between(rise,now).toSeconds()/Math.max(1,Duration.between(rise,set).toSeconds()));
     }
-    static int phase(float d){
+    static int phase(float d) {
         if(d>=-.065f&&d<.075f)return ProceduralWeather.DAWN;
         if(d>.925f&&d<=1.065f)return ProceduralWeather.DUSK;
         return d<0||d>1?ProceduralWeather.NIGHT:ProceduralWeather.DAY;
     }
-    static int themeTop(Weather w,boolean alternate){
+    static int themeTop(Weather w,boolean alternate) {
         int phase=phase(daylight(w,now(w))),kind=ProceduralWeather.kind(w.code());
         int c=(kind>=ProceduralWeather.CLOUDY?(phase==ProceduralWeather.NIGHT?ProceduralWeather.HEAVY_NIGHT:ProceduralWeather.HEAVY_DAY):ProceduralWeather.SKY[phase])[0];
         if(kind==ProceduralWeather.THUNDER)c=ProceduralWeather.shade(c,.68f);
         return alternate?ProceduralWeather.blend(c,0xff7b80c8,.18f):c;
     }
-    static int themeBase(Weather w,boolean alternate){
+    static int themeBase(Weather w,boolean alternate) {
         int phase=phase(daylight(w,now(w))),kind=ProceduralWeather.kind(w.code());
-        int c=new int[]{0xff101f3e,0xff0f2a4b,0xff0c1935,0xff070f24}[phase];
+        int c=new int[]{
+            0xff101f3e,0xff0f2a4b,0xff0c1935,0xff070f24
+        }
+        [phase];
         if(kind>=ProceduralWeather.CLOUDY)c=phase==ProceduralWeather.NIGHT?0xff0a172b:0xff172738;
         return alternate?ProceduralWeather.blend(c,0xff343054,.30f):c;
     }
-    private static float value(double a,float def){return Double.isFinite(a)?(float)a:def;}
-    private static float wrap(float a){return a-(float)Math.floor(a);}
-    private boolean active(){return isAttachedToWindow()&&isShown()&&getWindowVisibility()==VISIBLE&&hasWindowFocus()&&getGlobalVisibleRect(visible)&&!visible.isEmpty();}
-    private void wake(){removeCallbacks(tick);if(active()){nextCheck=0;invalidate();}}
-    @Override protected void onAttachedToWindow(){super.onAttachedToWindow();getViewTreeObserver().addOnScrollChangedListener(scroll);wake();}
-    @Override protected void onDetachedFromWindow(){
-        removeCallbacks(tick);if(job!=null)job.cancel(true);job=null;pendingKey="";
+    private static float value(double a,float def) {
+        return Double.isFinite(a)?(float)a:def;
+    }
+    private static float wrap(float a) {
+        return a-(float)Math.floor(a);
+    }
+    private boolean active() {
+        return isAttachedToWindow()&&isShown()&&getWindowVisibility()==VISIBLE&&hasWindowFocus()&&getGlobalVisibleRect(visible)&&!visible.isEmpty();
+    }
+    private void wake() {
+        removeCallbacks(tick);
+        if(active()) {
+            nextCheck=0;
+            invalidate();
+        }
+    }
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        getViewTreeObserver().addOnScrollChangedListener(scroll);
+        wake();
+    }
+    @Override protected void onDetachedFromWindow() {
+        removeCallbacks(tick);
+        if(job!=null)job.cancel(true);
+        job=null;
+        pendingKey="";
         if(getViewTreeObserver().isAlive())getViewTreeObserver().removeOnScrollChangedListener(scroll);
         super.onDetachedFromWindow();
     }
-    @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);wake();}
-    @Override protected void onWindowVisibilityChanged(int visibility){super.onWindowVisibilityChanged(visibility);if(tick!=null)wake();}
-    @Override protected void onSizeChanged(int w,int h,int oldW,int oldH){super.onSizeChanged(w,h,oldW,oldH);nextCheck=0;}
-    private void request(){
-        float progress=daylight(weather,now(weather));int phase=phase(progress);
+    @Override public void onWindowFocusChanged(boolean focus) {
+        super.onWindowFocusChanged(focus);
+        wake();
+    }
+    @Override protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
+        if(tick!=null)wake();
+    }
+    @Override protected void onSizeChanged(int w,int h,int oldW,int oldH) {
+        super.onSizeChanged(w,h,oldW,oldH);
+        nextCheck=0;
+    }
+    private void request() {
+        float progress=daylight(weather,now(weather));
+        int phase=phase(progress);
         kind=ProceduralWeather.kind(weather.code());
         cloud=ProceduralWeather.clamp(value(weather.current("cloud_cover"),kind==0?0:kind==1?45:95)/100);
         wind=Math.max(0,Math.min(25,value(weather.current("wind_speed_10m"),2)));
@@ -113,121 +170,197 @@ final class LivingLandscape extends View {
         String key=w+":"+h+":"+phase+":"+type+":"+bucket+":"+cover+":"+top+":"+base;
         if(key.equals(sceneKey)||key.equals(pendingKey)||key.equals(failedKey))return;
         Bitmap cached=CACHE.get(key);
-        if(job!=null)job.cancel(true);job=null;pendingKey="";
-        if(cached!=null){showScene(cached);sceneKey=key;return;}
+        if(job!=null)job.cancel(true);
+        job=null;
+        pendingKey="";
+        if(cached!=null) {
+            showScene(cached);
+            sceneKey=key;
+            return;
+        }
         pendingKey=key;
         final boolean tryDisk=!diskChecked&&scene==null;
         diskChecked=true;
         job=WORK.submit(()->{
-            try{
-                if(tryDisk){
+            try {
+                if(tryDisk) {
                     Bitmap prior=loadLast();
-                    if(prior!=null&&!Thread.currentThread().isInterrupted()){
-                        post(()->{if(isAttachedToWindow()&&key.equals(pendingKey)&&scene==null){scene=prior;invalidate();}});
+                    if(prior!=null&&!Thread.currentThread().isInterrupted()) {
+                        post(()->{
+                            if(isAttachedToWindow()&&key.equals(pendingKey)&&scene==null) {
+                                scene=prior;
+                                invalidate();
+                            }
+                        });
                     }
                 }
                 Bitmap result=new ProceduralWeather(w,h,phase,type,top,base,bucket/12f,cover/8f).render();
                 if(Thread.currentThread().isInterrupted())return;
                 CACHE.put(key,result);
                 lastFrame=new LastFrame(top,base,result);
-                post(()->{if(isAttachedToWindow()&&key.equals(pendingKey)){showScene(result);sceneKey=key;pendingKey="";job=null;invalidate();}});
+                post(()->{
+                    if(isAttachedToWindow()&&key.equals(pendingKey)) {
+                        showScene(result);
+                        sceneKey=key;
+                        pendingKey="";
+                        job=null;
+                        invalidate();
+                    }
+                });
                 saveLast(result);
-            }catch(CancellationException ignored){}catch(RuntimeException e){
+            } catch(CancellationException ignored) {} catch(RuntimeException e) {
                 android.util.Log.w("LivingLandscape","Procedural scene failed",e);
-                post(()->{if(key.equals(pendingKey)){failedKey=key;pendingKey="";job=null;invalidate();}});
+                post(()->{
+                    if(key.equals(pendingKey)) {
+                        failedKey=key;
+                        pendingKey="";
+                        job=null;
+                        invalidate();
+                    }
+                });
             }
         });
     }
-    private Bitmap loadLast(){
-        try(DataInputStream in=new DataInputStream(new BufferedInputStream(disk.openRead()))){
+    private Bitmap loadLast() {
+        try(DataInputStream in=new DataInputStream(new BufferedInputStream(disk.openRead()))) {
             if(in.readInt()!=0x50414e54||in.readInt()!=top||in.readInt()!=base)return null;
             Bitmap b=BitmapFactory.decodeStream(in);
             if(b==null||b.getWidth()>900||b.getHeight()>760)return null;
             return b;
-        }catch(IOException|RuntimeException ignored){return null;}
+        } catch(IOException|RuntimeException ignored) {
+            return null;
+        }
     }
-    private void saveLast(Bitmap b){
+    private void saveLast(Bitmap b) {
         FileOutputStream file=null;
-        try{
+        try {
             file=disk.startWrite();
             DataOutputStream out=new DataOutputStream(file);
-            out.writeInt(0x50414e54);out.writeInt(top);out.writeInt(base);
+            out.writeInt(0x50414e54);
+            out.writeInt(top);
+            out.writeInt(base);
             if(!b.compress(Bitmap.CompressFormat.JPEG,92,out))throw new IOException("Cache encoding failed");
-            out.flush();disk.finishWrite(file);
-        }catch(IOException|RuntimeException ignored){if(file!=null)disk.failWrite(file);}
+            out.flush();
+            disk.finishWrite(file);
+        } catch(IOException|RuntimeException ignored) {
+            if(file!=null)disk.failWrite(file);
+        }
     }
-    private void showScene(Bitmap b){
+    private void showScene(Bitmap b) {
         if(scene==b)return;
-        fadeFrom=scene;scene=b;
+        fadeFrom=scene;
+        scene=b;
         fadeStart=ValueAnimator.areAnimatorsEnabled()?SystemClock.uptimeMillis():0;
         if(fadeStart==0)fadeFrom=null;
     }
-    private void fallback(Canvas c,float w,float h){
-        p.setColor(Color.WHITE);p.setShader(new LinearGradient(0,0,0,h,new int[]{top,ProceduralWeather.blend(top,0xffaab3db,.37f),base},new float[]{0,.57f,1},Shader.TileMode.CLAMP));
-        c.drawRect(0,0,w,h,p);p.setShader(null);
-        for(int layer=0;layer<3;layer++){
+    private void fallback(Canvas c,float w,float h) {
+        p.setColor(Color.WHITE);
+        p.setShader(new LinearGradient(0,0,0,h,new int[]{
+            top,ProceduralWeather.blend(top,0xffaab3db,.37f),base
+        },new float[]{
+            0,.57f,1
+        },Shader.TileMode.CLAMP));
+        c.drawRect(0,0,w,h,p);
+        p.setShader(null);
+        for(int layer=0;layer<3;layer++) {
             float level=.60f+layer*.10f;
-            placeholder.reset();placeholder.moveTo(0,h);
-            for(int i=0;i<=40;i++){
+            placeholder.reset();
+            placeholder.moveTo(0,h);
+            for(int i=0;i<=40;i++) {
                 float u=i/40f;
                 float y=level-.07f*(float)Math.sin(u*7+layer*1.7)-.023f*(float)Math.sin(u*20+layer);
                 placeholder.lineTo(w*u,h*y);
             }
-            placeholder.lineTo(w,h);placeholder.close();
-            p.setColor(ProceduralWeather.blend(top,base,.45f+layer*.22f));c.drawPath(placeholder,p);
+            placeholder.lineTo(w,h);
+            placeholder.close();
+            p.setColor(ProceduralWeather.blend(top,base,.45f+layer*.22f));
+            c.drawPath(placeholder,p);
         }
-        p.setColor(Color.WHITE);p.setShader(new LinearGradient(0,h*.74f,0,h,base&0x00ffffff,base,Shader.TileMode.CLAMP));c.drawRect(0,h*.74f,w,h,p);p.setShader(null);
+        p.setColor(Color.WHITE);
+        p.setShader(new LinearGradient(0,h*.74f,0,h,base&0x00ffffff,base,Shader.TileMode.CLAMP));
+        c.drawRect(0,h*.74f,w,h,p);
+        p.setShader(null);
     }
-    @Override protected void onDraw(Canvas c){
+    @Override protected void onDraw(Canvas c) {
         super.onDraw(c);
-        float w=getWidth(),h=getHeight();if(w<=0||h<=0)return;
+        float w=getWidth(),h=getHeight();
+        if(w<=0||h<=0)return;
         long now=SystemClock.uptimeMillis();
         boolean active=active(),motion=ValueAnimator.areAnimatorsEnabled();
-        if((active||scene==null)&&now>=nextCheck){nextCheck=now+60000;request();}
-        p.setColor(Color.WHITE);p.setShader(null);p.setStyle(Paint.Style.FILL);
+        if((active||scene==null)&&now>=nextCheck) {
+            nextCheck=now+60000;
+            request();
+        }
+        p.setColor(Color.WHITE);
+        p.setShader(null);
+        p.setStyle(Paint.Style.FILL);
         boolean fading=scene!=null&&fadeStart>0&&motion&&now-fadeStart<240;
         target.set(0,0,w,h);
-        if(fading){
-            if(fadeFrom!=null)c.drawBitmap(fadeFrom,null,target,p);else fallback(c,w,h);
-            p.setColor(Color.WHITE);p.setAlpha((int)(255*ProceduralWeather.smooth(0,240,now-fadeStart)));
-            c.drawBitmap(scene,null,target,p);p.setAlpha(255);
-        }else{
-            fadeStart=0;fadeFrom=null;
-            if(scene!=null)c.drawBitmap(scene,null,target,p);else fallback(c,w,h);
+        if(fading) {
+            if(fadeFrom!=null)c.drawBitmap(fadeFrom,null,target,p);
+            else fallback(c,w,h);
+            p.setColor(Color.WHITE);
+            p.setAlpha((int)(255*ProceduralWeather.smooth(0,240,now-fadeStart)));
+            c.drawBitmap(scene,null,target,p);
+            p.setAlpha(255);
+        } else {
+            fadeStart=0;
+            fadeFrom=null;
+            if(scene!=null)c.drawBitmap(scene,null,target,p);
+            else fallback(c,w,h);
         }
         float time=motion?(now-start)/1000f:0f;
         if(kind==ProceduralWeather.RAIN||kind==ProceduralWeather.THUNDER||kind==ProceduralWeather.SNOW)weatherParticles(c,w,h,time,kind==ProceduralWeather.SNOW);
         // A low-opacity moving veil, independent from the cached detailed cloud banks.
-        if(kind==ProceduralWeather.PARTLY||kind==ProceduralWeather.FOG){
+        if(kind==ProceduralWeather.PARTLY||kind==ProceduralWeather.FOG) {
             float y=h*(kind==ProceduralWeather.FOG?.75f:.38f);
-            for(int i=0;i<3;i++){
+            for(int i=0;i<3;i++) {
                 float x=wrap(i/3f+time*drift*.12f)*w;
                 int color=kind==ProceduralWeather.FOG?0x179aabc4:0x0fe5e9f4;
-                p.setColor(Color.WHITE);p.setShader(new RadialGradient(x,y,w*.36f,color,color&0xffffff,Shader.TileMode.CLAMP));
-                c.save();c.scale(1,.26f,x,y);c.drawCircle(x,y,w*.36f,p);c.restore();p.setShader(null);
+                p.setColor(Color.WHITE);
+                p.setShader(new RadialGradient(x,y,w*.36f,color,color&0xffffff,Shader.TileMode.CLAMP));
+                c.save();
+                c.scale(1,.26f,x,y);
+                c.drawCircle(x,y,w*.36f,p);
+                c.restore();
+                p.setShader(null);
             }
         }
-        if(kind==ProceduralWeather.THUNDER&&motion&&time%28<.22f&&scene!=null){
+        if(kind==ProceduralWeather.THUNDER&&motion&&time%28<.22f&&scene!=null) {
             // One occasional distant bolt, no screen-wide strobe.
-            bolt.reset();bolt.moveTo(w*.77f,h*.15f);bolt.lineTo(w*.73f,h*.27f);bolt.lineTo(w*.75f,h*.29f);bolt.lineTo(w*.68f,h*.41f);bolt.lineTo(w*.70f,h*.43f);bolt.lineTo(w*.63f,h*.57f);
-            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1,w*.003f));p.setColor(0xaadbe6ff);c.drawPath(bolt,p);p.setStyle(Paint.Style.FILL);
+            bolt.reset();
+            bolt.moveTo(w*.77f,h*.15f);
+            bolt.lineTo(w*.73f,h*.27f);
+            bolt.lineTo(w*.75f,h*.29f);
+            bolt.lineTo(w*.68f,h*.41f);
+            bolt.lineTo(w*.70f,h*.43f);
+            bolt.lineTo(w*.63f,h*.57f);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(Math.max(1,w*.003f));
+            p.setColor(0xaadbe6ff);
+            c.drawPath(bolt,p);
+            p.setStyle(Paint.Style.FILL);
         }
         removeCallbacks(tick);
-        if(active){
+        if(active) {
             boolean precip=kind==ProceduralWeather.RAIN||kind==ProceduralWeather.THUNDER||kind==ProceduralWeather.SNOW;
             postDelayed(tick,fading?16:motion&&precip?50:motion&&(kind==ProceduralWeather.PARTLY||kind==ProceduralWeather.FOG)?100:60000);
         }
     }
-    private void weatherParticles(Canvas c,float w,float h,float t,boolean snow){
+    private void weatherParticles(Canvas c,float w,float h,float t,boolean snow) {
         int count=Math.min(300,(int)(85+amount*12));
-        for(int i=0;i<count;i++){
+        for(int i=0;i<count;i++) {
             float a=particles[i*4],b=particles[i*4+1],s=particles[i*4+2],z=particles[i*4+3];
             float y=wrap(b+t*(snow?.07f+s*.08f:.62f+s*.53f))*h;
             float x=wrap(a+t*drift*(snow?.65f:1.2f)+(snow?.014f*(float)Math.sin(t+i):0))*w;
             int alpha=(int)((35+z*85)*(1-.72f*y/h));
             p.setColor(Color.argb(alpha,snow?234:190,snow?242:213,snow?255:244));
             if(snow)c.drawCircle(x,y,w*(.0011f+s*.003f),p);
-            else{p.setStrokeWidth(Math.max(1,w*(.0009f+z*.0012f)));float length=h*(.018f+s*.038f);c.drawLine(x,y,x+w*drift*.25f,y+length,p);}
+            else {
+                p.setStrokeWidth(Math.max(1,w*(.0009f+z*.0012f)));
+                float length=h*(.018f+s*.038f);
+                c.drawLine(x,y,x+w*drift*.25f,y+length,p);
+            }
         }
     }
 }
