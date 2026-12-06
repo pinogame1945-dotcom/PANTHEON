@@ -19,7 +19,9 @@ public class MainActivity extends Activity {
     private final int[] accents={0xfff2b3a7,0xffe9cb9c,0xffa2caff,0xffa6e6c2,0xffc4cfff,0xffded0ff,0xfff8d4a0,0xffb8dfed};
     private boolean dawn=false;
     private int page=0, module=-1;
-    private LinearLayout shell,body,nav;
+    private LinearLayout shell,body,nav,aiHost;
+    private String aiSignature="";
+    private final Runnable aiTick=new Runnable(){public void run(){if(!isFinishing()&&!isDestroyed()&&!weatherPage&&page==0&&module<0&&aiHost!=null)updateAiDashboard();refreshHandler.postDelayed(this,5000);}};
     private ScrollView scroll;
     private Weather weather;
     private android.content.ClipboardManager localClipboard;
@@ -42,8 +44,8 @@ public class MainActivity extends Activity {
     private final Runnable periodic=new Runnable(){public void run(){if(weather!=null)weather.refresh(false);refreshHandler.postDelayed(this,300000);}};
     private void weatherChanged(){if(isFinishing()||isDestroyed())return;if(activeMenu!=null&&activeMenu.isShowing()){deferredWeatherChange=true;return;}if(weatherPage){refreshHandler.removeCallbacks(weatherUiUpdate);refreshHandler.postDelayed(weatherUiUpdate,180);}else if(page==0&&module<0){int y=scroll==null?0:scroll.getScrollY();render();scroll.post(()->scroll.scrollTo(0,y));}}
     private void openWeather(){weatherPage=true;render();if(weather.allowed())weather.refresh(false);else weather.permission();}
-    @Override protected void onResume(){super.onResume();localClipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);localClipListener=()->{if(hasWindowFocus())ClipboardStore.get(this).capture(this);};localClipboard.addPrimaryClipChangedListener(localClipListener);if(radarView!=null)radarView.onResume();weather.resume();refreshHandler.postDelayed(periodic,300000);if(!weather.allowed()&&!getPreferences(MODE_PRIVATE).getBoolean("askedLocation",false)){getPreferences(MODE_PRIVATE).edit().putBoolean("askedLocation",true).apply();weather.permission();}}
-    @Override protected void onPause(){refreshHandler.removeCallbacks(periodic);if(radarView!=null)radarView.onPause();weather.pause();if(localClipboard!=null&&localClipListener!=null){localClipboard.removePrimaryClipChangedListener(localClipListener);localClipListener=null;}super.onPause();}
+    @Override protected void onResume(){super.onResume();localClipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);localClipListener=()->{if(hasWindowFocus())ClipboardStore.get(this).capture(this);};localClipboard.addPrimaryClipChangedListener(localClipListener);if(radarView!=null)radarView.onResume();weather.resume();refreshHandler.postDelayed(periodic,300000);refreshHandler.removeCallbacks(aiTick);refreshHandler.post(aiTick);if(!weather.allowed()&&!getPreferences(MODE_PRIVATE).getBoolean("askedLocation",false)){getPreferences(MODE_PRIVATE).edit().putBoolean("askedLocation",true).apply();weather.permission();}}
+    @Override protected void onPause(){refreshHandler.removeCallbacks(periodic);refreshHandler.removeCallbacks(aiTick);if(radarView!=null)radarView.onPause();weather.pause();if(localClipboard!=null&&localClipListener!=null){localClipboard.removePrimaryClipChangedListener(localClipListener);localClipListener=null;}super.onPause();}
     @Override public void onRequestPermissionsResult(int req,String[] p,int[] grants){super.onRequestPermissionsResult(req,p,grants);if(req==Weather.REQUEST){if(weather.allowed())weather.refresh(true);else{weather.status="位置情報が許可されていません";weatherChanged();}}}
     private int base(){return page==0&&module<0&&weather!=null?LivingLandscape.themeBase(weather,dawn):dawn?0xff343054:0xff102c60;}
     private int top(){return page==0&&module<0&&weather!=null?LivingLandscape.themeTop(weather,dawn):dawn?0xff7b80c8:0xff4f5de7;}
@@ -64,6 +66,7 @@ public class MainActivity extends Activity {
     private LinearLayout card(LinearLayout p){LinearLayout c=column();c.setPadding(dp(20),dp(18),dp(20),dp(18));c.setBackground(rounded(0x25000000,24));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(12);p.addView(c,lp);return c;}
     private void heading(LinearLayout p,String title,String sub){add(p,txt(title,22,white,true),-2);if(!sub.isEmpty()){space(p,5);add(p,txt(sub,13,muted,false),-2);}space(p,14);}
     private void render(){
+        aiHost=null;aiSignature="";
         if(!weatherPage)releaseRadar();
         if(weatherPage){renderWeather();return;}
         getWindow().setStatusBarColor(top());getWindow().setNavigationBarColor(base());getWindow().getDecorView().setSystemUiVisibility(0);
@@ -71,18 +74,18 @@ public class MainActivity extends Activity {
         scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setClipToPadding(false);scroll.setVerticalScrollBarEnabled(false);
         shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout content=column();scroll.addView(content,new ScrollView.LayoutParams(-1,-2));
-        FrameLayout hero=new FrameLayout(this);int h=module>=0?275:page==0?345:220;add(content,hero,h);
+        FrameLayout hero=new FrameLayout(this);int h=module>=0?275:page==0?245:220;add(content,hero,h);
         hero.addView(page==0&&module<0?new LivingLandscape(this,weather,dawn,top(),base()):new Landscape(this),new FrameLayout.LayoutParams(-1,-1));
-        LinearLayout header=column();header.setPadding(dp(24),dp(24),dp(24),dp(18));hero.addView(header,new FrameLayout.LayoutParams(-1,-1));
+        LinearLayout header=column();header.setPadding(dp(24),dp(page==0&&module<0?12:24),dp(24),dp(18));hero.addView(header,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout bar=row();TextView title=txt(module>=0?"‹  PANTHEON":"PANTHEON",18,white,true);title.setLetterSpacing(.10f);weight(bar,title);
         if(module>=0){title.setOnClickListener(v->{module=-1;render();});title.setContentDescription("戻る");}
-        add(header,bar,48);space(header,24);
+        add(header,bar,page==0&&module<0?38:48);space(header,page==0&&module<0?8:24);
         if(module>=0){add(header,txt(descriptions[module],15,white,false),-2);space(header,10);add(header,txt(numbers[module],module==6?46:64,white,false),-2);space(header,10);add(header,txt(labels[module],17,white,true),-2);}
         else if(page==0){
             LinearLayout weatherHero=column();add(header,weatherHero,-2);
-            add(weatherHero,txt("⌖  "+weather.place,16,white,true),-2);space(weatherHero,8);
-            add(weatherHero,txt(weather.temp(),76,white,false),-2);space(weatherHero,5);
-            add(weatherHero,txt(weather.condition()+"   ›",20,white,true),-2);space(weatherHero,8);
+            add(weatherHero,txt("⌖  "+weather.place,15,white,true),-2);space(weatherHero,4);
+            add(weatherHero,txt(weather.temp(),54,white,false),-2);space(weatherHero,3);
+            add(weatherHero,txt(weather.condition()+"   ›",18,white,true),-2);space(weatherHero,5);
             add(weatherHero,txt(weather.data==null?"タップして現在地の天気を取得":weather.highLow()+"  ·  体感 "+Weather.fmt(weather.current("apparent_temperature"),"°"),14,white,false),-2);
             addHeroWarning(hero);weatherHero.setContentDescription("現在地の天気詳細を開く");weatherHero.setOnClickListener(v->openWeather());weatherHero.setFocusable(true);
         }
@@ -92,7 +95,58 @@ public class MainActivity extends Activity {
         navigation();
     }
     private void open(int i){if(i==7){openClipboard(true);return;}module=i;render();}
-    private void home(){space(body,8);heading(body,"マイモジュール","");clipboardModule(body);notificationModule(body);monitorModule(body);nexusModule(body);inboxModule(body);}
+    private void home(){space(body,8);aiHost=column();add(body,aiHost,-2);updateAiDashboard();space(body,10);heading(body,"マイモジュール","");clipboardModule(body);notificationModule(body);monitorModule(body);nexusModule(body);inboxModule(body);}
+    private void openInbox(String category,InboxStore.Row message,RoutineStore.Run run){
+        android.content.Intent i=new android.content.Intent(this,InboxActivity.class).putExtra("dawn",dawn).putExtra("category",category);
+        if(message!=null)i.putExtra("message_id",message.id).putExtra("sender",message.sender);
+        if(run!=null)i.putExtra("routine_run",run.id);startActivity(i);
+    }
+    private void updateAiDashboard(){
+        if(aiHost==null)return;
+        try{
+            InboxStore inbox=InboxStore.get(this);RoutineStore routines=RoutineStore.get(this);
+            int unread=inbox.unread("spontaneous");
+            java.util.ArrayList<InboxStore.Row> voice=inbox.recent("spontaneous",50);
+            InboxStore.Row newest=voice.isEmpty()?null:voice.get(0);for(InboxStore.Row m:voice)if(!m.opened){newest=m;break;}
+            java.util.ArrayList<RoutineStore.Task> tasks=routines.tasks();java.util.ArrayList<RoutineStore.Run> reports=new java.util.ArrayList<>();
+            int chat=0,muse=0,active=0,failed=0;long next=Long.MAX_VALUE;
+            StringBuilder key=new StringBuilder().append(unread).append(InboxJob.enabled(this));
+            if(newest!=null)key.append(newest.localId).append(newest.opened);
+            for(RoutineStore.Task t:tasks){
+                if(t.archived)continue;
+                if(t.enabled){if("muse".equals(t.actor))muse++;else chat++;next=Math.min(next,t.next);}
+                java.util.ArrayList<RoutineStore.Run> history=routines.history(t.id,1);
+                if(!history.isEmpty()){RoutineStore.Run run=history.get(0);if(run.active())active++;if("failed".equals(run.status))failed++;reports.add(run);key.append(run.id).append(run.status).append(run.finished);}
+                key.append(t.id).append(t.name).append(t.enabled).append(t.actor).append(t.next);
+            }
+            String sig=key.toString();if(sig.equals(aiSignature))return;aiSignature=sig;aiHost.removeAllViews();
+            LinearLayout topRow=row();weight(topRow,txt("AI DASHBOARD",20,white,true));boolean expanded=!getPreferences(MODE_PRIVATE).getBoolean("ai_collapsed",false);
+            TextView fold=txt(expanded?"⌃":"⌄",22,muted,true);fold.setGravity(Gravity.CENTER);topRow.addView(fold,new LinearLayout.LayoutParams(dp(44),dp(44)));
+            clickable(fold,0x16000000,14,()->{getPreferences(MODE_PRIVATE).edit().putBoolean("ai_collapsed",expanded).apply();aiSignature="";updateAiDashboard();});add(aiHost,topRow,-2);
+            if(!expanded){add(aiHost,txt("VOICE 未読 "+unread+"件  ·  定期タスク "+(chat+muse)+"件",13,muted,false),-2);return;}
+            LinearLayout c=card(aiHost);LinearLayout actors=row();
+            LinearLayout c1=column(),c2=column();add(c1,txt("ChatGPT",15,InboxUi.accent("chatgpt"),true),-2);space(c1,4);add(c1,txt(chat+"件 有効",13,muted,false),-2);
+            add(c2,txt("モガドール",15,InboxUi.accent("muse"),true),-2);space(c2,4);add(c2,txt(muse+"件 有効",13,muted,false),-2);weight(actors,c1);weight(actors,c2);add(c,actors,-2);
+            space(c,12);add(c,txt("実行待ち・回答待ち "+active+"件  ·  最終実行失敗 "+failed+"件",12,muted,false),-2);
+            space(c,5);add(c,txt("次回  "+(next==Long.MAX_VALUE?"予定なし":InboxUi.date(next)),13,white,true),-2);
+            LinearLayout voiceCard=card(aiHost);LinearLayout vr=row();weight(vr,txt("VOICE"+(unread>0?"  ·  未読 "+unread:""),16,white,true));vr.addView(txt("›",24,muted,false));add(voiceCard,vr,-2);space(voiceCard,7);
+            if(newest==null)add(voiceCard,txt("まだ発言はありません",13,muted,false),-2);
+            else{add(voiceCard,txt(newest.sender+"  ·  "+InboxUi.serverDate(newest.created),12,InboxUi.accent(newest.sender),true),-2);space(voiceCard,5);add(voiceCard,txt(newest.title,15,white,true),-2);TextView pv=txt(InboxUi.preview(newest.body),14,white,false);pv.setMaxLines(3);pv.setEllipsize(android.text.TextUtils.TruncateAt.END);add(voiceCard,pv,-2);}
+            final InboxStore.Row selected=newest;clickable(voiceCard,0x25000000,24,()->openInbox("spontaneous",selected,null));
+            LinearLayout routine=card(aiHost);LinearLayout rr=row();weight(rr,txt("ROUTINE  ·  最新結果",16,white,true));rr.addView(txt("›",24,muted,false));add(routine,rr,-2);rr.setOnClickListener(v->openInbox("routine",null,null));
+            reports.sort((x,y)->Long.compare(y.queued,x.queued));
+            if(reports.isEmpty()){space(routine,8);add(routine,txt("まだ実行結果はありません",13,muted,false),-2);}
+            for(int j=0;j<Math.min(2,reports.size());j++){
+                RoutineStore.Run run=reports.get(j);space(routine,12);LinearLayout item=column();
+                add(item,txt(run.name+"  ·  "+InboxUi.date(run.queued),14,white,true),-2);
+                space(item,4);String state=run.active()?"実行待ち・回答待ち":"completed".equals(run.status)?"完了":"失敗";
+                add(item,txt(InboxClient.sender(run.actor)+"  ·  "+state,12,InboxUi.accent(run.actor),true),-2);
+                if(run.answer!=null||run.error!=null){TextView pv=txt(InboxUi.preview(run.answer==null?run.error:run.answer),13,muted,false);pv.setMaxLines(2);pv.setEllipsize(android.text.TextUtils.TruncateAt.END);add(item,pv,-2);}
+                add(routine,item,-2);item.setOnClickListener(v->openInbox("routine",null,run));
+            }
+            space(routine,10);TextView all=txt("定期タスクを開く  ›",13,white,true);add(routine,all,-2);all.setOnClickListener(v->openInbox("routine",null,null));
+        }catch(RuntimeException e){aiSignature="";aiHost.removeAllViews();add(aiHost,txt("AI DASHBOARD · データを読み込めません",14,muted,false),-2);}
+    }
     private void nexusModule(LinearLayout parent){
         LinearLayout c=card(parent),r=row();TextView icon=txt("AI",19,0xffa2d5ff,true);icon.setGravity(Gravity.CENTER);icon.setBackground(rounded(0x18ffffff,16));r.addView(icon,new LinearLayout.LayoutParams(dp(48),dp(48)));
         LinearLayout words=column();words.setPadding(dp(14),0,dp(4),0);add(words,txt("NEXUS",18,white,true),-2);space(words,5);add(words,txt("ChatGPT・モガドール・COLOSSEUM",12,muted,false),-2);weight(r,words);r.addView(txt("›",27,muted,false));add(c,r,-2);
@@ -341,7 +395,7 @@ public class MainActivity extends Activity {
         String text=w.active.isEmpty()?"警報未確認":"⚠ "+w.active.get(0)+(w.active.size()>1?"\n他"+(w.active.size()-1)+"件":"");
         TextView badge=txt(text,w.active.isEmpty()?11:14,w.active.isEmpty()?muted:warningColor(w.active.get(0)),true);
         badge.setGravity(Gravity.CENTER);badge.setPadding(dp(10),dp(8),dp(10),dp(8));
-        FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(dp(130),-2,Gravity.TOP|Gravity.RIGHT);lp.topMargin=dp(178);lp.rightMargin=dp(24);hero.addView(badge,lp);
+        FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(dp(130),-2,Gravity.TOP|Gravity.RIGHT);lp.topMargin=dp(!weatherPage&&page==0&&module<0?80:178);lp.rightMargin=dp(24);hero.addView(badge,lp);
         clickable(badge,0x800c1731,16,()->weatherPanel("気象警報・注意報",this::warningCard));badge.setContentDescription(text+" 詳細を開く");
     }
     private void pair(LinearLayout parent,String a,String av,String b,String bv){LinearLayout r=row();stat(r,av,a);stat(r,bv,b);add(parent,r,-2);space(parent,16);}

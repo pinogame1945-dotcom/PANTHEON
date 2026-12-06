@@ -12,15 +12,15 @@ import java.text.DateFormat;
 import java.util.*;
 
 final class RoutinePanel {
-    private final Activity a;private final Runnable refresh;private final RoutineStore store;
+    private final Activity a;private final Runnable refresh;private final RoutineStore store;private final InboxUi ui;
     private static final String[] DAYS={"月","火","水","木","金","土","日"};
-    RoutinePanel(Activity a,Runnable refresh){this.a=a;this.refresh=refresh;store=RoutineStore.get(a);}
+    RoutinePanel(Activity a,Runnable refresh){this.a=a;this.refresh=refresh;store=RoutineStore.get(a);ui=new InboxUi(a);}
     private int dp(float x){return PantheonHeader.dp(a,x);}
     private LinearLayout col(){LinearLayout l=new LinearLayout(a);l.setOrientation(LinearLayout.VERTICAL);return l;}
     private TextView text(String s,int size,boolean bold){TextView v=new TextView(a);v.setText(s);v.setTextSize(size);v.setTextColor(0xfff7f8ff);if(bold)v.setTypeface(null,Typeface.BOLD);return v;}
     private void add(LinearLayout l,View v){l.addView(v,new LinearLayout.LayoutParams(-1,-2));}
     private TextView button(String s,Runnable action){TextView v=text(s,14,true);v.setPadding(dp(10),dp(10),dp(10),dp(10));v.setGravity(Gravity.CENTER);GradientDrawable g=new GradientDrawable();g.setColor(0x30ffffff);g.setCornerRadius(dp(12));v.setBackground(g);v.setOnClickListener(x->action.run());return v;}
-    private String date(long t){return t==0?"—":DateFormat.getDateTimeInstance().format(new Date(t));}
+    private String date(long t){return InboxUi.date(t);}
     private String status(RoutineStore.Run r){switch(r.status){case "queued":return "送信待ち";case "waiting":return "回答待ち";case "completed":return "完了";case "failed":return "失敗";default:return r.status;}}
     private String schedule(RoutineStore.Task t){
         if("interval".equals(t.mode))return t.interval+"分間隔";
@@ -32,27 +32,40 @@ final class RoutinePanel {
         s.append(t.id).append(t.name).append(t.prompt).append(t.actor).append(t.mode).append(t.minute).append(t.days).append(t.interval).append(t.enabled).append(t.notify).append(t.next).append(t.archived);
         ArrayList<RoutineStore.Run> h=store.history(t.id,1);if(!h.isEmpty()){RoutineStore.Run r=h.get(0);s.append(r.id).append(r.status).append(r.error).append(r.finished);}
     }return s.toString();}
+    void create(){edit(null);}
     void render(LinearLayout body){
-        add(body,button("＋ 定期タスクを追加",()->edit(null)));
-        add(body,text("登録タスク · 端末のOSが実行（時刻は目安）",12,false));
-        if(store.tasks().isEmpty())add(body,text("タスクはまだありません。追加して設定してください。",14,false));
-        for(RoutineStore.Task t:store.tasks()){
-            LinearLayout card=col();card.setPadding(dp(12),dp(12),dp(12),dp(12));GradientDrawable g=new GradientDrawable();g.setColor(0x25ffffff);g.setCornerRadius(dp(16));card.setBackground(g);
-            LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.topMargin=dp(10);body.addView(card,cp);
-            add(card,text(t.name+" · "+(t.archived?"削除済み":t.enabled?"ON":"OFF"),17,true));
-            add(card,text(InboxClient.sender(t.actor)+" · "+schedule(t)+"\n次回："+date(t.next),13,false));
-            ArrayList<RoutineStore.Run> h=store.history(t.id,1);
-            if(!h.isEmpty()){RoutineStore.Run r=h.get(0);TextView recent=text("最終実行："+date(r.queued)+" · "+status(r)+(r.answer==null?(r.error==null?"":"\n"+r.error):"\n"+r.answer),13,false);recent.setMaxLines(5);recent.setEllipsize(android.text.TextUtils.TruncateAt.END);recent.setOnClickListener(v->detail(r.id));add(card,recent);}
+        LinearLayout title=ui.row();ui.weight(title,ui.text("定期タスク",16,InboxUi.WHITE,true));title.addView(ui.button("＋",this::create),new LinearLayout.LayoutParams(dp(48),-2));add(body,title);
+        add(body,ui.text("実行時刻は端末の状態により前後します",12,InboxUi.MUTED,false));ui.space(body,10);
+        ArrayList<RoutineStore.Task> tasks=store.tasks();
+        if(tasks.isEmpty())add(body,text("タスクはまだありません。",14,false));
+        for(RoutineStore.Task t:tasks){
+            LinearLayout card=ui.card(body),top=ui.row();
+            TextView name=ui.text(t.name,18,InboxUi.WHITE,true);name.setMaxLines(2);ui.weight(top,name);
             if(!t.archived){
-                LinearLayout actions=new LinearLayout(a);add(card,actions);
-                actions.addView(button("今すぐ実行",()->manual(t)),new LinearLayout.LayoutParams(0,-2,1));
-                actions.addView(button(t.enabled?"停止":"開始",()->{if(!t.enabled&&!new NexusCredentials(a).ready(t.actor)){Toast.makeText(a,"対象AIの認証をNEXUSで設定してください",Toast.LENGTH_LONG).show();return;}store.toggle(t.id);changed();}),new LinearLayout.LayoutParams(0,-2,1));
-                actions.addView(button("編集",()->edit(t)),new LinearLayout.LayoutParams(0,-2,1));
-            }
-            LinearLayout rest=new LinearLayout(a);add(card,rest);
-            rest.addView(button("実行履歴",()->history(t,100)),new LinearLayout.LayoutParams(0,-2,1));
-            if(!t.archived)rest.addView(button("削除",()->new AlertDialog.Builder(a).setTitle("タスクを削除").setMessage("今後の定期実行を停止します。既に登録した実行と履歴は保持します。").setNegativeButton("取消",null).setPositiveButton("削除",(d,w)->{store.archive(t.id);changed();}).show()),new LinearLayout.LayoutParams(0,-2,1));
+                Switch toggle=new Switch(a);toggle.setChecked(t.enabled);toggle.setContentDescription(t.name+" 自動実行");
+                toggle.setThumbTintList(android.content.res.ColorStateList.valueOf(t.enabled?0xffa5e2c4:0xffa1aec5));
+                toggle.setOnCheckedChangeListener((v,on)->{if(on!=t.enabled)toggleTask(t);});top.addView(toggle);
+                TextView more=ui.button("⋮",()->{});more.setContentDescription("タスク操作");more.setOnClickListener(v->menu(v,t));top.addView(more,new LinearLayout.LayoutParams(dp(44),-2));
+            }else top.addView(ui.label("削除済み"));
+            add(card,top);
+            add(card,ui.text(InboxClient.sender(t.actor)+"  ·  "+schedule(t),13,InboxUi.accent(t.actor),true));
+            add(card,ui.text("次回  "+date(t.next)+(t.archived?"":"  ·  "+(t.enabled?"ON":"OFF")),12,InboxUi.MUTED,false));
+            ui.space(card,10);
+            ArrayList<RoutineStore.Run> rows=store.history(t.id,1);
+            if(!rows.isEmpty()){
+                RoutineStore.Run run=rows.get(0);add(card,ui.label("最新  "+date(run.queued)+"  ·  "+status(run)));
+                TextView preview=ui.text(InboxUi.preview(run.answer==null?run.error:run.answer),15,InboxUi.WHITE,false);preview.setMaxLines(3);preview.setEllipsize(android.text.TextUtils.TruncateAt.END);add(card,preview);
+            }else add(card,ui.label("まだ実行されていません"));
+            ui.space(card,6);add(card,ui.text("実行履歴  ›",12,InboxUi.MUTED,true));
+            card.setOnClickListener(v->history(t,50));
         }
+    }
+    private void toggleTask(RoutineStore.Task t){
+        if(!t.enabled&&!new NexusCredentials(a).ready(t.actor)){Toast.makeText(a,"対象AIの認証をNEXUSで設定してください",Toast.LENGTH_LONG).show();refresh.run();return;}
+        store.toggle(t.id);changed();
+    }
+    private void menu(View v,RoutineStore.Task t){
+        ui.menu(v,new String[]{"今すぐ実行","編集",t.enabled?"停止":"開始","削除"},new Runnable[]{()->manual(t),()->edit(t),()->toggleTask(t),()->ui.confirm("タスクを削除","今後の実行を停止します。既に登録した実行と履歴は保持します。",()->{store.archive(t.id);changed();})});
     }
     private void changed(){boolean ok=RoutineJob.kick(a);refresh.run();if(!ok)Toast.makeText(a,"保存済みですがOSへの実行予約に失敗。再度画面を開いてください",Toast.LENGTH_LONG).show();}
     private void manual(RoutineStore.Task t){
@@ -61,11 +74,11 @@ final class RoutinePanel {
         changed();
     }
     private EditText field(LinearLayout l,String label,String value,int max,boolean multi){
-        add(l,text(label,13,true));EditText e=new EditText(a);e.setSingleLine(!multi);if(multi)e.setMinLines(3);e.setText(value);e.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(max)});add(l,e);return e;
+        ui.space(l,12);add(l,text(label,13,true));EditText e=new EditText(a);e.setTextColor(InboxUi.WHITE);e.setBackground(ui.shape(0x20ffffff,12));e.setPadding(dp(12),dp(12),dp(12),dp(12));e.setSingleLine(!multi);if(multi)e.setMinLines(3);e.setText(value);e.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(max)});add(l,e);return e;
     }
     private Spinner spinner(LinearLayout l,String label,String[] items,int selected){add(l,text(label,13,true));Spinner s=new Spinner(a);ArrayAdapter<String> adapter=new ArrayAdapter<>(a,android.R.layout.simple_spinner_item,items);adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);s.setAdapter(adapter);s.setSelection(selected);add(l,s);return s;}
     private void edit(RoutineStore.Task old){
-        ScrollView scroll=new ScrollView(a);LinearLayout l=col();l.setPadding(dp(20),dp(12),dp(20),dp(12));scroll.addView(l);
+        InboxUi.Page page=ui.page(old==null?"定期タスク追加":"定期タスク編集",null,null);LinearLayout l=page.content;
         EditText name=field(l,"タスク名",old==null?"":old.name,256,false);
         EditText prompt=field(l,"依頼内容",old==null?"":old.prompt,8000,true);
         Spinner actor=spinner(l,"担当AI",new String[]{"モガドール","ChatGPT"},old!=null&&"chatgpt".equals(old.actor)?1:0);
@@ -79,8 +92,7 @@ final class RoutinePanel {
         CheckBox enabled=new CheckBox(a);enabled.setText("定期実行を有効化");enabled.setChecked(old!=null&&old.enabled);add(l,enabled);
         CheckBox notify=new CheckBox(a);notify.setText("完了・失敗時に通知");notify.setChecked(old==null||old.notify);add(l,notify);
         add(l,text("停止・編集は今後の実行に反映します。送信済みの命令は取り消しません。",12,false));
-        AlertDialog dialog=new AlertDialog.Builder(a).setTitle(old==null?"定期タスク追加":"定期タスク編集").setView(scroll).setNegativeButton("取消",null).setPositiveButton("保存",null).create();dialog.show();
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+        ui.space(l,16);add(l,ui.button("保存",()->{
             try{
                 int m=mode.getSelectedItemPosition(),min=480,mask=0,period=60;
                 if(m!=2){String t=time.getText().toString();if(!t.matches("([01][0-9]|2[0-3]):[0-5][0-9]")){time.setError("HH:mmで入力");return;}min=Integer.parseInt(t.substring(0,2))*60+Integer.parseInt(t.substring(3));}
@@ -90,19 +102,32 @@ final class RoutinePanel {
                 String target=actor.getSelectedItemPosition()==0?"muse":"chatgpt";
                 if(enabled.isChecked()&&!new NexusCredentials(a).ready(target)){Toast.makeText(a,"対象AIの認証をNEXUSで設定してください",Toast.LENGTH_LONG).show();return;}
                 store.save(old==null?null:old.id,name.getText().toString().trim(),prompt.getText().toString(),target,new String[]{"daily","weekly","interval"}[m],min,mask==0?1:mask,period,enabled.isChecked(),notify.isChecked());
-                dialog.dismiss();changed();
+                page.close();changed();
                 if(notify.isChecked()&&Build.VERSION.SDK_INT>=33&&a.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)a.requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},4931);
             }catch(Exception ex){Toast.makeText(a,"入力内容を確認してください",Toast.LENGTH_LONG).show();}
-        });
+        }));
     }
     private void history(RoutineStore.Task t,int limit){
-        ArrayList<RoutineStore.Run> rows=store.history(t.id,limit);if(rows.isEmpty()){new AlertDialog.Builder(a).setTitle(t.name).setMessage("実行履歴はまだありません。").setPositiveButton("閉じる",null).show();return;}
-        String[] labels=new String[rows.size()];for(int i=0;i<rows.size();i++){RoutineStore.Run r=rows.get(i);labels[i]=date(r.queued)+" · "+status(r);}
-        AlertDialog.Builder d=new AlertDialog.Builder(a).setTitle(t.name+" · 実行履歴").setItems(labels,(x,i)->detail(rows.get(i).id)).setNegativeButton("閉じる",null);
-        if(rows.size()==limit)d.setNeutralButton("さらに表示",(x,w)->history(t,limit+100));d.show();
+        InboxUi.Page page=ui.page(t.name,null,null);LinearLayout l=page.content;
+        LinearLayout info=ui.card(l);add(info,ui.text(InboxClient.sender(t.actor)+"  ·  "+schedule(t),15,InboxUi.accent(t.actor),true));
+        add(info,ui.label("次回  "+date(t.next)+"  ·  "+(t.archived?"削除済み":t.enabled?"ON":"OFF")));
+        ui.fold(info,"依頼内容",t.prompt);
+        ArrayList<RoutineStore.Run> rows=store.history(t.id,limit);add(l,ui.text("実行履歴",18,InboxUi.WHITE,true));ui.space(l,10);
+        if(rows.isEmpty()){add(l,ui.label("実行履歴はまだありません"));return;}
+        for(RoutineStore.Run run:rows){
+            LinearLayout card=ui.card(l);LinearLayout top=ui.row();ui.weight(top,ui.text(date(run.queued),16,InboxUi.WHITE,true));top.addView(ui.text(status(run)+"  ›",13,"failed".equals(run.status)?0xffffb1a8:InboxUi.MUTED,true));add(card,top);
+            TextView preview=ui.text(InboxUi.preview(run.answer==null?run.error:run.answer),14,InboxUi.WHITE,false);preview.setMaxLines(2);preview.setEllipsize(android.text.TextUtils.TruncateAt.END);add(card,preview);card.setOnClickListener(v->detail(run.id));
+        }
+        if(rows.size()>=limit)add(l,ui.button("以前の履歴を表示",()->{page.close();history(t,limit+50);}));
     }
-    void detail(String id){RoutineStore.Run r=store.run(id);if(r==null)return;a.getSystemService(NotificationManager.class).cancel("routine:"+id,1);
-        ScrollView scroll=new ScrollView(a);TextView v=text((r.answer==null?(r.error==null?"回答待ち":r.error):r.answer)+"\n\n担当："+InboxClient.sender(r.actor)+"\n状態："+status(r)+"\n予約時刻："+(r.scheduled==0?"手動":date(r.scheduled))+"\n実行登録："+date(r.queued)+"\n終了："+date(r.finished)+"\nタスクID："+r.taskId+"\n実行ID："+r.id+"\nジョブID："+(r.job==null?"—":r.job)+"\n\n依頼内容：\n"+r.prompt,14,false);
-        v.setTextIsSelectable(true);v.setPadding(dp(20),dp(12),dp(20),dp(12));scroll.addView(v);new AlertDialog.Builder(a).setTitle(r.name).setView(scroll).setPositiveButton("閉じる",null).show();
+    void detail(String id){
+        RoutineStore.Run run=store.run(id);if(run==null)return;a.getSystemService(NotificationManager.class).cancel("routine:"+id,1);
+        String answer=run.answer==null?(run.error==null?"回答待ち":run.error):run.answer;
+        InboxUi.Page page=ui.page(run.name,"コピー",v->ui.copy(answer));LinearLayout l=page.content;
+        add(l,ui.text(InboxClient.sender(run.actor)+"  ·  "+date(run.queued)+"  ·  "+status(run),13,InboxUi.accent(run.actor),true));ui.space(l,18);
+        ui.markdown(l,answer);ui.space(l,12);
+        ui.fold(l,"依頼内容",run.prompt);
+        ui.fold(l,"実行情報","予約時刻："+(run.scheduled==0?"手動":InboxUi.fullDate(run.scheduled))+"\n実行登録："+InboxUi.fullDate(run.queued)+"\n終了："+InboxUi.fullDate(run.finished));
+        ui.fold(l,"開発情報","タスクID："+run.taskId+"\n実行ID："+run.id+"\nジョブID："+(run.job==null?"—":run.job));
     }
 }
