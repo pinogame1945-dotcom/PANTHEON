@@ -9,11 +9,13 @@ final class GateCongestionParser {
     private static final Pattern COUNT = Pattern.compile("^(?:(?:現在の?(?:利用者数|利用人数|滞在人数|入館人数|人数)|利用者数|利用人数|滞在人数|入館人数)\\s*[:：]?\\s*)?([0-9]{1,4})\\s*(?:人|名)$");
     private static final Pattern LABEL = Pattern.compile("^(?:現在の?(?:利用者数|利用人数|滞在人数|入館人数|人数)|利用者数|利用人数|滞在人数|入館人数)\\s*[:：]?$");
     private static final Pattern STORE = Pattern.compile("^(?:FIT\\s*PLACE\\s*24\\s*|FIT\\s*PLACE\\s+)[\\p{L}\\p{N} 　・ー-]{1,40}店$", Pattern.CASE_INSENSITIVE);
-    private static final Map<String,String> CONDITIONS = Map.ofEntries(
-        Map.entry("空いています","空いています"), Map.entry("空いている","空いています"),
-        Map.entry("やや空いています","やや空いています"), Map.entry("やや空いている","やや空いています"),
-        Map.entry("やや混んでいます","やや混んでいます"), Map.entry("やや混んでいる","やや混んでいます"),
-        Map.entry("混んでいます","混んでいます"), Map.entry("混んでいる","混んでいます"));
+    private static final Map<String,String> CONDITIONS = new HashMap<>();
+    static {
+        CONDITIONS.put("空いています","空いています"); CONDITIONS.put("空いている","空いています");
+        CONDITIONS.put("やや空いています","やや空いています"); CONDITIONS.put("やや空いている","やや空いています");
+        CONDITIONS.put("やや混んでいます","やや混んでいます"); CONDITIONS.put("やや混んでいる","やや混んでいます");
+        CONDITIONS.put("混んでいます","混んでいます"); CONDITIONS.put("混んでいる","混んでいます");
+    }
 
     static final class Result {
         final String status, condition, store;
