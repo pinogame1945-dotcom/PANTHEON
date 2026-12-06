@@ -1,6 +1,6 @@
 # PANTHEON
 
-**Current version: v0.35.1** — Android personal dashboard and AI orchestration app.
+**Current version: v0.35.2** — Android personal dashboard and AI orchestration app.
 
 ## Current features
 
@@ -219,3 +219,9 @@ Build: JDK 17, Gradle 8.9, Android SDK 35, `gradle :app:assembleDebug`.
 - Add a separate GATE tab which reads the installed FIT PLACE base APK's assets/public entries directly; no third-party assets bundled or uploaded. Android 9+ and installed FIT PLACE required. Home, login-layout and store-layout entry points use a synthetic origin; no Capacitor bridge or real authentication.
 - Separate WebView process and data-directory suffix; cookies, DOM storage, network loads, service-worker network loads, external navigation, autofill and native access disabled. CSP restricts resources to the local origin and blocks remote connections and forms. Never enter credentials in the preview. No real congestion data. The existing member QR tab remains unchanged except tab navigation.
 - Installed APK readability, interception under blocked-network mode and Nuxt rendering without native plugins require device testing; blank or partial screens are possible.
+
+
+## v0.35.2 — GATE offline preview diagnostics
+- Permit same-origin Fetch requests to APK-local assets via CSP; external network loads and nonlocal requests remain blocked. No authentication or live API access.
+- Remove screenshot protection from the isolated offline preview only; real member QR screen retains protection. Add local load/miss, blocked-request and categorized JavaScript-error counters; no raw console messages, credentials or URL logging. Never enter credentials in the preview.
+- Device verification pending. A Nuxt 500 view can have additional causes, including missing build assets or native plugin dependencies.
