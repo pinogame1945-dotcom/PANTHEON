@@ -9,7 +9,7 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
-    <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent></queries>
+    <queries><package android:name="jp.fitplace.app"/><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent></queries>
     <application android:label="PANTHEON" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false" android:supportsRtl="true" android:icon="@drawable/ic_launcher">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
@@ -31,6 +31,7 @@
         <service android:name=".InboxJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
         <activity android:name=".MonitorActivity" android:exported="false"/>
         <activity android:name=".ChronosActivity" android:exported="false"/>
+        <activity android:name=".GatePreviewActivity" android:exported="false" android:process=":gatepreview" android:windowSoftInputMode="adjustResize"/>
         <activity android:name=".GateActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
         <activity android:name=".AtlasActivity" android:exported="false"/>
         <activity android:name=".MemoriaActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
