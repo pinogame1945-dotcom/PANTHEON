@@ -53,8 +53,11 @@ final class FitPlaceClient {
             }
             int code=con.getResponseCode();
             step(label+" → HTTP "+code);
-            if(code==401||code==403){clearSession();throw new Failure("認証・認可が拒否されました");}
-            if(code<200||code>=300)throw new Failure("HTTP "+code+"（自動再試行なし）");
+            if(code<200||code>=300){
+                if(code>=400)inspectError(con);
+                if(code==401||code==403){clearSession();throw new Failure("認証・認可が拒否されました");}
+                throw new Failure("HTTP "+code+"（自動再試行なし）");
+            }
             String contentType=con.getContentType();
             if(contentType==null||!contentType.toLowerCase(Locale.ROOT).contains("json"))
                 throw new Failure("JSON以外の応答");
@@ -79,12 +82,48 @@ final class FitPlaceClient {
             Object token=json.opt("csrf");
             if(token instanceof String&&((String)token).length()<=4096&&!((String)token).contains("\r")&&!((String)token).contains("\n"))
                 csrf=(String)token;
+            if("GET".equals(method)&&"/status".equals(path)){
+                step("初期状態: user="+(json.optJSONObject("user")!=null?"あり":"なし")
+                    +" / csrf="+(csrf!=null&&!csrf.isEmpty()?"あり":"なし")
+                    +" / Cookie件数="+cookies.getCookieStore().getCookies().size());
+            }
             if(closed)throw new Failure("セッション終了");
             return json;
         }finally{
             if(payload!=null)Arrays.fill(payload,(byte)0);
             con.disconnect();active=null;if(closed)clearSession();
         }
+    }
+    /** Inspect bounded JSON error metadata; never expose messages, values or headers. */
+    private void inspectError(HttpsURLConnection con){
+        String type=con.getContentType();
+        if(type==null||!type.toLowerCase(Locale.ROOT).contains("json")){
+            step("エラー応答: JSON以外または形式不明");return;
+        }
+        try(InputStream in=con.getErrorStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
+            if(in==null){step("エラー応答: 本文なし");return;}
+            byte[] buffer=new byte[2048];int n;
+            while((n=in.read(buffer))!=-1){
+                if(out.size()+n>32768){step("エラー応答: サイズ上限");return;}
+                out.write(buffer,0,n);
+            }
+            JSONObject json=new JSONObject(new String(out.toByteArray(),StandardCharsets.UTF_8));
+            JSONObject err=json.optJSONObject("error");
+            if(err==null)err=json;
+            String code=err.optString("code","");
+            step("エラーコード: "+(code.matches("[A-Za-z][0-9]{3,6}")?code:"不明または非公開"));
+            String message=err.optString("message","").toLowerCase(Locale.ROOT);
+            step("エラー分類: "+classifyError(message));
+            step("詳細項目: "+(err.has("subMessages")&&!err.isNull("subMessages")?"あり":"なし"));
+        }catch(Exception e){step("エラー応答: 解析不能");}
+    }
+    private static String classifyError(String m){
+        if(m.contains("csrf"))return "CSRF関連";
+        if(m.contains("rate limit")||m.contains("too many")||m.contains("回数制限"))return "回数制限関連";
+        if(m.contains("password")||m.contains("パスワード")||m.contains("credential"))return "資格情報関連";
+        if(m.contains("validation")||m.contains("required")||m.contains("必須")||m.contains("入力"))return "入力検証関連";
+        if(m.contains("権限")||m.contains("forbidden")||m.contains("unauthorized"))return "認証・認可関連";
+        return "未分類";
     }
     JSONObject loginAndFetch(String email,String password)throws IOException,JSONException{
         resetDiagnostics();clearSession();
