@@ -1,5 +1,38 @@
 # PANTHEON
 
+**Current version: v0.25.0** — Android personal dashboard and AI orchestration app.
+
+## Current features
+
+- **Home:** procedural weather landscape, compact weather summary, AI dashboard (VOICE unread/latest message, enabled ROUTINE tasks, next execution and recent results), module navigation.
+- **Weather:** Open-Meteo forecast and air quality, JMA warnings and radar, hourly and 10-day forecasts, six swipeable detail pages.
+- **Clipboard / Notes:** local text history and independent notes; clipboard capture while the app has focus and on return, plus Android text sharing.
+- **Notification management:** opt-in listener, local history, app/time grouping, unread/search, ongoing notifications in memory, user-selected retention (7/30/90/365 days or indefinite).
+- **System analysis:** battery, memory, storage, network and OS-provided app usage data; optional background samples.
+- **NEXUS:** project/thread chat with ChatGPT, Mogador and COLOSSEUM via the existing Sites endpoints.
+- **INBOX / ROUTINE / VOICE:** persistent local receipt and server ACK, AI-originated messages, device-owned scheduled tasks, execution history and native Markdown reports. JobScheduler is best-effort; no exact-alarm guarantee. Muse needs an available listener. AI-originated legacy routine reports are retained.
+- **Diagnostics:** bounded local fault counters without message content, prompts, credentials or exception messages.
+
+## Build and verification
+
+JDK 17, Gradle 8.9, Android SDK 35; min SDK 26, target SDK 34.
+
+`gradle :app:assembleDebug`
+
+GitHub Actions runs host-side tests (routine schedules, inbox synchronization, notification retention, Inbox schema migrations, bounded network responses), builds the APK and verifies its signature. Repository CI requires the persistent signing secret; no temporary signing fallback. Host-side tests do not replace Android device testing.
+
+## Privacy and limits
+
+API credentials use Android Keystore AES-GCM; fixed HTTPS endpoints, no redirects, bounded responses. Android backup is disabled. Local notification history is app-private SQLite, not field-level encrypted; retention defaults to indefinite to avoid destructive upgrades. AI requests send the relevant payload to the selected provider. OS-managed permission, share and notification controls remain native. Weather uses foreground location; no background location tracking. Device-owned tasks may be delayed by Android and depend on provider availability and permissions.
+
+## Architecture
+
+`MainActivity` hosts navigation, the home page and shared weather-data lifecycle. `AiDashboard` renders AI status; `WeatherScreen` owns detailed weather views, radar and its lifecycle. `HomeUi`, `InboxUi`, `PantheonDialog`, `PantheonHeader` and `PantheonMenu` handle reusable presentation; `ReportMarkdown` renders reports. `SitesTransport` and `BoundedResponse` share network primitives. Stores, JobServices, credential handling and API clients remain separate. Package and manifest identities are preserved.
+
+See [quality improvements](docs/quality-v0.23.0.md) and [refactoring notes](docs/refactor-v0.24.0.md).
+
+## Release history
+
 v0.2.0: local weather dashboard and detail screen. Tap the large weather summary to open hourly and 10-day forecasts, sunrise/sunset and current metrics. Foreground location permission only; coordinates rounded to 0.001 degrees and sent to Open-Meteo over HTTPS. Cached forecast carries its fetch time. Updates on foreground entry (5 minute throttle) and every 5 minutes in foreground. Other modules remain mock data. Weather alerts and radar are not implemented. Source: https://open-meteo.com/ .
 
 Build: JDK 17, Gradle 8.9, Android SDK 35, `gradle :app:assembleDebug`.
@@ -88,3 +121,27 @@ Build: JDK 17, Gradle 8.9, Android SDK 35, `gradle :app:assembleDebug`.
 - Six pages: basic metrics, wind/sky, precipitation, sunrise/sunset, moon, air quality. Horizontal swipe or tap a page dot; each page fits its content height. No autoplay or wraparound. The precipitation chart keeps its own horizontal gestures; vertical scrolling remains with the weather screen. Reduced motion disables page transitions.
 - Preserve selected page across weather refreshes and activity recreation. Include air data changes in refresh detection. Existing metric builders and data sources are unchanged.
 - Weather header menu retains refresh, warnings and sources. Existing hero warning badge, severity, tap action and warning detail panel are unchanged. No dependency or signing changes. Build and device gesture verification pending.
+
+## v0.16.0–v0.18.0
+- Opt-in background NEXUS test; persistent local INBOX with save-before-ACK semantics, separate ChatGPT/Muse sender identity and notification receipt.
+- Optional periodic receive and per-provider background receive tests; local history migration and sender-scoped message identity.
+
+## v0.19.0–v0.20.0
+- ROUTINE and VOICE tabs; device-owned task definitions, daily/weekly/interval schedules, manual execution, durable run records, completion/failure notifications, scheduler tests.
+- Existing AI-originated routine metadata remains compatible; local task runs use the ordinary job API.
+
+## v0.21.0–v0.22.0
+- Home AI dashboard and compact weather summary; compact task cards, overflow actions, task history, native full-screen reports with basic Markdown and copy.
+- Matching weather detail hero; shared application-owned confirmation, selection and form UI with separated destructive actions. OS-owned windows remain native.
+
+## v0.23.0 — Quality
+- INBOX save/notify/ACK coordination, rejected-delivery handling, retry/cancellation tests and SQLite migration tests.
+- Configurable notification retention and local diagnostic counters.
+
+## v0.24.0 — Refactoring
+- Expand dense statements, extract AiDashboard, HomeUi and ReportMarkdown; share HTTPS setup and bounded response reader. Add network reader tests.
+
+## v0.25.0 — Weather separation
+- Extract WeatherScreen from MainActivity, including forecast views, six-page detail pager, warning panels and radar lifecycle.
+- Preserve shared foreground weather data, route/back behavior, saved selected page, existing data formats and signing.
+- Refresh README and document current architecture. Device-level regression verification remains necessary.

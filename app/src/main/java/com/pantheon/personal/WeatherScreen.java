@@ -36,9 +36,10 @@ final class WeatherScreen {
     private LinearLayout weatherHeroHost, weatherForecastHost, weatherDetailHost;
     private String weatherSnapshot="";
     private boolean deferredWeatherChange=false;
-    private final Runnable weatherUiUpdate=()->{
+    private final Runnable weatherUiUpdate=this::updateIfVisible;
+    private void updateIfVisible(){
         if(!activity.isFinishing()&&!activity.isDestroyed()&&isOpen.getAsBoolean()&&weatherHeroHost!=null)updateWeatherContent();
-    };
+    }
     private android.app.Dialog radarDialog;
 
     void restorePage(int index){weatherDetailPage=Math.max(0,Math.min(DETAIL_TITLES.length-1,index));}
@@ -739,6 +740,9 @@ final class WeatherScreen {
         }
         radarLoadedUrl="";
         radarExpanded=false;
+        shell=null;
+        body=null;
+        scroll=null;
     }
     void destroy() {
         if(activeMenu!=null)activeMenu.dismiss();

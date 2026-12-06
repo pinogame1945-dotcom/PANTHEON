@@ -40,7 +40,7 @@ jobs:
               with open(os.environ["GITHUB_ENV"], "a") as f:
                   f.write("PANTHEON_KEYSTORE_PATH=" + path + "\n")
                   f.write("PANTHEON_KEYSTORE_PASSWORD=" + password + "\n")
-                  f.write("APK_ARTIFACT=PANTHEON-v0.24.0-signed\n")
+                  f.write("APK_ARTIFACT=PANTHEON-v0.25.0-signed\n")
           PY
       - name: Test routine scheduling
         run: |

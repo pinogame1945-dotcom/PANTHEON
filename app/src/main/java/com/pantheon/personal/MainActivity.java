@@ -3,10 +3,8 @@ package com.pantheon.personal;
 import android.app.Activity;
 import android.os.Bundle;
 import android.content.Context;
-import android.content.res.ColorStateList;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.RippleDrawable;
 import android.view.*;
 import android.widget.*;
 
@@ -207,6 +205,10 @@ public class MainActivity extends Activity {
         aiDashboard=null;
         if(!weatherPage)weatherScreen.releaseRadar();
         if(weatherPage) {
+            shell=null;
+            body=null;
+            nav=null;
+            scroll=null;
             weatherScreen.renderWeather();
             return;
         }
