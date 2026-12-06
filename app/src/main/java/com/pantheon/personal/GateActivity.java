@@ -31,6 +31,7 @@ public final class GateActivity extends Activity {
     private android.widget.Button focus;
     private float normalBrightness;
     private final android.os.Handler qrHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private boolean qrInFlight;
     private boolean foreground, autoMember = true, qrWanted = true, qrClicked, qrSeen;
     private int qrEpoch, qrChecks;
     private static final int MAX_QR_CHECKS = 48;
@@ -142,6 +143,7 @@ public final class GateActivity extends Activity {
                 qrClicked=false;qrSeen=false;qrChecks=0;
                 if(focused)setFocused(false);
                 qrWanted=autoMember;
+                focus.setText(qrWanted?"通常表示に戻す":"会員証を表示");
                 failed = false;
                 status.setText("FIT PLACE 公式マイページ · 読み込み中");
             }
@@ -178,6 +180,7 @@ public final class GateActivity extends Activity {
 
     private void cancelQrProbe() {
         qrEpoch++;
+        qrInFlight=false;
         qrHandler.removeCallbacks(qrTick);
     }
     private void scheduleQr(long delay) {
@@ -190,6 +193,7 @@ public final class GateActivity extends Activity {
     private void startQr() {
         cancelQrProbe();
         autoMember=true;qrWanted=true;qrClicked=false;qrSeen=false;qrChecks=0;
+        if(failed){web.loadUrl(HOME);return;}
         focus.setText("通常表示に戻す");
         status.setText("公式会員証を表示中…");
         scheduleQr(0);
@@ -202,11 +206,14 @@ public final class GateActivity extends Activity {
         status.setText("FIT PLACE 公式マイページ");
     }
     private void probeQr() {
-        if(!foreground||!qrWanted||failed||!officialPage())return;
+        if(!foreground||!qrWanted||failed||qrInFlight||!officialPage())return;
+        qrInFlight=true;
         final int epoch=qrEpoch;
         boolean allowClick=!qrClicked&&!qrSeen;
         web.evaluateJavascript(QR_PROBE+"("+allowClick+")", value -> {
-            if(epoch!=qrEpoch||!foreground||!qrWanted||failed||!officialPage())return;
+            if(epoch!=qrEpoch)return;
+            qrInFlight=false;
+            if(!foreground||!qrWanted||failed||!officialPage())return;
             if("\"qr\"".equals(value)){
                 qrSeen=true;
                 if(!focused)setFocused(true);
