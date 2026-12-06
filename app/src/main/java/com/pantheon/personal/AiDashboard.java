@@ -61,14 +61,13 @@ final class AiDashboard {
             RoutineStore routines=RoutineStore.get(activity);
             int unread=inbox.unread("spontaneous");
             InboxStore.Row newest=inbox.newestVoice();
-            java.util.ArrayList<RoutineStore.Task> tasks=routines.tasks();
+            java.util.ArrayList<RoutineStore.Task> tasks=routines.visibleTasks();
             java.util.ArrayList<RoutineStore.Run> reports=new java.util.ArrayList<>();
             int chat=0,muse=0,active=0,failed=0;
             long next=Long.MAX_VALUE;
             StringBuilder key=new StringBuilder().append(unread).append(InboxJob.enabled(activity));
             if(newest!=null)key.append(newest.localId).append(newest.opened);
             for(RoutineStore.Task t:tasks) {
-                if(t.archived)continue;
                 if(t.enabled) {
                     if("muse".equals(t.actor))muse++;
                     else chat++;

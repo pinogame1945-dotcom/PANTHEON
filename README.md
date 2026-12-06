@@ -1,6 +1,6 @@
 # PANTHEON
 
-**Current version: v0.25.0** — Android personal dashboard and AI orchestration app.
+**Current version: v0.25.1** — Android personal dashboard and AI orchestration app.
 
 ## Current features
 
@@ -145,3 +145,8 @@ Build: JDK 17, Gradle 8.9, Android SDK 35, `gradle :app:assembleDebug`.
 - Extract WeatherScreen from MainActivity, including forecast views, six-page detail pager, warning panels and radar lifecycle.
 - Preserve shared foreground weather data, route/back behavior, saved selected page, existing data formats and signing.
 - Refresh README and document current architecture. Device-level regression verification remains necessary.
+
+## v0.25.1 — ROUTINE deletion visibility
+- Exclude archived tasks from the main ROUTINE list, refresh signature, home dashboard and scheduled enqueue selection using the same store query. Disabled tasks remain visible.
+- Preserve task definitions and execution history. Access archived tasks from the ROUTINE overflow menu; previously queued or submitted executions retain their existing behavior.
+- Add a host SQLite regression test using the actual task queries and archive update. No schema, API, job ID or signing changes.

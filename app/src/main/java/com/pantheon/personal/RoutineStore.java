@@ -72,8 +72,17 @@ final class RoutineStore extends SQLiteOpenHelper {
     private static final String T="id,name,prompt,actor,mode,minute,days,interval_min,enabled,notify,next_at,archived";
     private static final String R="id,task_id,name,prompt,actor,notify,queued,scheduled,status,job_id,answer,error,finished,check_at,notified";
     synchronized ArrayList<Task> tasks() {
+        return queryTasks("SELECT "+T+" FROM tasks ORDER BY archived,name,id");
+    }
+    synchronized ArrayList<Task> visibleTasks() {
+        return queryTasks("SELECT "+T+" FROM tasks WHERE archived=0 ORDER BY name,id");
+    }
+    synchronized ArrayList<Task> archivedTasks() {
+        return queryTasks("SELECT "+T+" FROM tasks WHERE archived=1 ORDER BY name,id");
+    }
+    private ArrayList<Task> queryTasks(String sql) {
         ArrayList<Task> result=new ArrayList<>();
-        try(Cursor c=getReadableDatabase().rawQuery("SELECT "+T+" FROM tasks ORDER BY archived,name,id",null)) {
+        try(Cursor c=getReadableDatabase().rawQuery(sql,null)) {
             while(c.moveToNext())result.add(new Task(c));
         }
         return result;
@@ -193,7 +202,7 @@ final class RoutineStore extends SQLiteOpenHelper {
         SQLiteDatabase db=getWritableDatabase();
         db.beginTransaction();
         try {
-            for(Task t:tasks()) {
+            for(Task t:visibleTasks()) {
                 if(t.archived||!t.enabled||t.next>now)continue;
                 if(!active(t.id))insert(t,now,t.next);
                 ContentValues v=new ContentValues();

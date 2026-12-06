@@ -77,7 +77,7 @@ final class RoutinePanel {
     }
     String signature() {
         StringBuilder s=new StringBuilder();
-        for(RoutineStore.Task t:store.tasks()) {
+        for(RoutineStore.Task t:store.visibleTasks()) {
             s.append(t.id).append(t.name).append(t.prompt).append(t.actor).append(t.mode).append(t.minute).append(t.days).append(t.interval).append(t.enabled).append(t.notify).append(t.next).append(t.archived);
             ArrayList<RoutineStore.Run> h=store.history(t.id,1);
             if(!h.isEmpty()) {
@@ -97,8 +97,14 @@ final class RoutinePanel {
         add(body,title);
         add(body,ui.text("実行時刻は端末の状態により前後します",12,InboxUi.MUTED,false));
         ui.space(body,10);
-        ArrayList<RoutineStore.Task> tasks=store.tasks();
-        if(tasks.isEmpty())add(body,text("タスクはまだありません。",14,false));
+        renderTasks(body,store.visibleTasks(),"タスクはまだありません。");
+    }
+    void archivedHistory() {
+        InboxUi.Page page=ui.page("削除済みタスクの履歴",null,null);
+        renderTasks(page.content,store.archivedTasks(),"削除済みタスクはありません。");
+    }
+    private void renderTasks(LinearLayout body,ArrayList<RoutineStore.Task> tasks,String emptyMessage) {
+        if(tasks.isEmpty())add(body,text(emptyMessage,14,false));
         for(RoutineStore.Task t:tasks) {
             LinearLayout card=ui.card(body),top=ui.row();
             TextView name=ui.text(t.name,18,InboxUi.WHITE,true);
@@ -149,7 +155,7 @@ final class RoutinePanel {
         ui.menu(v,new String[]{
             "今すぐ実行","編集",t.enabled?"停止":"開始","削除"
         },new Runnable[]{
-            ()->manual(t),()->edit(t),()->toggleTask(t),()->ui.confirm("タスクを削除","今後の実行を停止します。既に登録した実行と履歴は保持します。",()->{
+            ()->manual(t),()->edit(t),()->toggleTask(t),()->ui.confirm("タスクを削除","一覧から削除し、今後の定期実行を停止します。登録済みの実行と履歴は保持し、右上メニューから確認できます。",()->{
                 store.archive(t.id);
                 changed();
             })

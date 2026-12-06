@@ -40,13 +40,14 @@ jobs:
               with open(os.environ["GITHUB_ENV"], "a") as f:
                   f.write("PANTHEON_KEYSTORE_PATH=" + path + "\n")
                   f.write("PANTHEON_KEYSTORE_PASSWORD=" + password + "\n")
-                  f.write("APK_ARTIFACT=PANTHEON-v0.25.0-signed\n")
+                  f.write("APK_ARTIFACT=PANTHEON-v0.25.1-signed\n")
           PY
       - name: Test routine scheduling
         run: |
           mkdir -p "$RUNNER_TEMP/routine-tests"
           javac -d "$RUNNER_TEMP/routine-tests" app/src/main/java/com/pantheon/personal/RoutineSchedule.java tests/RoutineScheduleTest.java
           java -cp "$RUNNER_TEMP/routine-tests" com.pantheon.personal.RoutineScheduleTest
+          python3 tests/routine_archive_test.py
       - name: Test inbox synchronization and retention
         run: |
           mkdir -p "$RUNNER_TEMP/quality-tests"

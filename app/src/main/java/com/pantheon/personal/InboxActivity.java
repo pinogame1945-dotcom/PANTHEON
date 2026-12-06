@@ -150,9 +150,9 @@ public final class InboxActivity extends Activity {
     }
     private void headerMenu(View anchor) {
         if("routine".equals(category))ui.menu(anchor,new String[]{
-            "定期タスクを追加","受信更新","診断情報"
+            "定期タスクを追加","削除済みタスクの履歴","受信更新","診断情報"
         },new Runnable[]{
-            routinePanel::create,()->schedule(InboxJob.MANUAL),()->Diagnostics.show(this)
+            routinePanel::create,routinePanel::archivedHistory,()->schedule(InboxJob.MANUAL),()->Diagnostics.show(this)
         });
         else ui.menu(anchor,new String[]{
             "今すぐ受信","受信設定・試験","診断情報"
