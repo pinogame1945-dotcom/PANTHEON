@@ -60,7 +60,7 @@ public final class GateCongestionActivity extends Activity {
         Button b=new Button(this);b.setText(s);b.setOnClickListener(v->run.run());p.addView(b,new LinearLayout.LayoutParams(-1,-2));return b;
     }
     private void launch(){
-        if(!GateCongestionService.connected||!GateCongestionService.buttonAvailable){refresh();Toast.makeText(this,"ユーザー補助ボタンの設定が必要です",Toast.LENGTH_LONG).show();return;}
+        if(!GateCongestionService.connected){refresh();Toast.makeText(this,"ユーザー補助サービスを有効にしてください",Toast.LENGTH_LONG).show();return;}
         Intent launch=getPackageManager().getLaunchIntentForPackage(GateCongestionService.TARGET);
         if(launch==null){Toast.makeText(this,"FIT PLACEが見つかりません",Toast.LENGTH_SHORT).show();return;}
         GateCongestionService.armedAt=SystemClock.elapsedRealtime();
@@ -75,11 +75,11 @@ public final class GateCongestionActivity extends Activity {
     private void refresh(){
         if(status==null)return;
         SharedPreferences p=GateCongestionService.prefs(this);
-        boolean ready=GateCongestionService.connected&&GateCongestionService.buttonAvailable;
+        boolean ready=GateCongestionService.connected;
         arm.setEnabled(ready);
         long start=GateCongestionService.armedAt, elapsed=SystemClock.elapsedRealtime()-start;
         boolean armed=start>=0&&elapsed>=0&&elapsed<=GateCongestionService.ARM_MS;
-        status.setText("サービス: "+(GateCongestionService.connected?"有効":"無効")+" / ボタン: "+(GateCongestionService.buttonAvailable?"利用可能":"未設定")
+        status.setText("サービス: "+(GateCongestionService.connected?"有効":"無効")+" / ボタン: "+(GateCongestionService.buttonAvailable?"利用可能":GateCongestionService.buttonSeen?"押下確認済み":"OS判定未確認")
             +"\n準備: "+(armed?"有効":"なし")+"\n最終結果: "+p.getString("last_status","未実行"));
         String data=p.getString("latest",null);
         if(data==null){latest.setText("未取得");return;}
