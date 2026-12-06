@@ -1,6 +1,6 @@
 # PANTHEON
 
-**Current version: v0.35.5** — Android personal dashboard and AI orchestration app.
+**Current version: v0.35.6** — Android personal dashboard and AI orchestration app.
 
 ## Current features
 
@@ -240,3 +240,9 @@ Build: JDK 17, Gradle 8.9, Android SDK 35, `gradle :app:assembleDebug`.
 - Inspect installed base APK metadata, web asset counts, Nuxt build filenames, expected route presence and Android/WebView versions. Split APK count is reported, not inspected.
 - One-button six-condition matrix: home, login layout and store layout with JS enabled/disabled; observe each condition for five seconds, record resource counts, page lifecycle/progress/height, HTTP/WebView errors, bounded sanitized local asset names and JS categories. Late callbacks may overlap observations; content height is not a visual success criterion. Stops when leaving activity. Copy report manually via clipboard; no automatic upload or raw console/remote URL collection.
 - No auth, native bridge or external network enabled; existing QR tab unchanged. Device verification pending.
+
+
+## v0.35.6 — GATE visible congestion capture experiment
+- Add independent congestion tab. Enable the dedicated GATE accessibility service and its Android accessibility button; arm capture from GATE, manually open a single store's congestion view in FIT PLACE and press the accessibility button within two minutes. No automatic navigation or passive inspection. Service checks the exact target package, skips editable/password/sensitive nodes, bounds traversal, and consumes the in-memory arm after a valid target capture.
+- Strict extraction of visible congestion labels, optional count and optional explicitly formatted store label. Ambiguous candidates are rejected; unknown values stay null. Save latest candidate only in app-private preferences with local capture time (not server sync time); manual JSON copy and deletion. No raw screen text persistence, screen images, credentials, QR extraction or external transmission by this feature. No private API requests. QR tab and offline preview preserved.
+- Tests cover parser and wiring. Real FIT PLACE accessibility-tree exposure, Android shortcut behavior, store association and count semantics require device verification; do not interpret candidate values as verified live occupancy.
