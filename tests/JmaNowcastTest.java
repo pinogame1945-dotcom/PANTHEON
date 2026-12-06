@@ -20,7 +20,7 @@ public final class JmaNowcastTest {
         DataOutputStream header=new DataOutputStream(h);
         header.writeInt(256);header.writeInt(256);header.write(new byte[]{4,3,0,0,0});
         chunk(out,"IHDR",h.toByteArray());
-        int[] colors={0xffffff,0xffffff,0xf2f2ff,0xa0d2ff,0x218cff,0x0041ff,0xfaf500,0xff9900,0xff2800,0xb40068};
+        int[] colors={0x000000,0xffffff,0xf2f2ff,0xa0d2ff,0x218cff,0x0041ff,0xfaf500,0xff9900,0xff2800,0xb40068};
         ByteArrayOutputStream palette=new ByteArrayOutputStream();
         for(int c:colors){palette.write(c>>16);palette.write(c>>8);palette.write(c);}
         chunk(out,"PLTE",palette.toByteArray());chunk(out,"tRNS",new byte[]{0,0});
@@ -40,6 +40,17 @@ public final class JmaNowcastTest {
         check(JmaNowcast.decode(tile,1,255)==1);
         check(JmaNowcast.decode(tile,2,0)==2);
         check(JmaNowcast.decode(tile,3,0)==9);
+        check(JmaNowcast.classify(0xffffff,0)==1);
+        check(JmaNowcast.classify(0,0)==0);
+        check(JmaNowcast.classify(0xff2800,255)==8);
+        check(JmaNowcast.classify(0x123456,255)==-1);
+        check(JmaNowcast.classify(0xff2800,100)==-1);
+        check(RainAlertPolicy.choose(-1,java.util.List.of(new JmaNowcast.Frame(600000,3)),300000).kind==RainAlertPolicy.PREDICTED);
+        check(RainAlertPolicy.choose(1,java.util.List.of(new JmaNowcast.Frame(600000,3)),300000).kind==RainAlertPolicy.START);
+        check(RainAlertPolicy.choose(3,java.util.List.of(new JmaNowcast.Frame(600000,6)),300000).kind==RainAlertPolicy.STRONG);
+        check(RainAlertPolicy.choose(3,java.util.List.of(new JmaNowcast.Frame(900000,1),new JmaNowcast.Frame(1200000,1),new JmaNowcast.Frame(1500000,-1),new JmaNowcast.Frame(1800000,1)),300000)==null);
+        check(RainAlertPolicy.choose(3,java.util.List.of(new JmaNowcast.Frame(1200000,1),new JmaNowcast.Frame(1500000,1),new JmaNowcast.Frame(1800000,1)),300000).kind==RainAlertPolicy.STOP);
+        check(RainAlertPolicy.duplicate(300000,600000,RainAlertPolicy.START,new RainAlertPolicy.Event(RainAlertPolicy.PREDICTED,3,900000),600000));
         tile[tile.length-1]^=1;
         check(JmaNowcast.decode(tile,1,0)==-1);
         check(JmaNowcast.reconcile(51,1,12,93,0.1)==3);
