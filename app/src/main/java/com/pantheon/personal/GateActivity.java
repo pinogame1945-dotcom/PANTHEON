@@ -53,6 +53,10 @@ public final class GateActivity extends Activity {
         preview.setOnClickListener(v -> startActivity(new Intent(this, GatePreviewActivity.class)));
         tabs.addView(member, new LinearLayout.LayoutParams(0, dp(48), 1));
         tabs.addView(preview, new LinearLayout.LayoutParams(0, dp(48), 1));
+        android.widget.Button congestion = new android.widget.Button(this);
+        congestion.setText("混雑取得");
+        congestion.setOnClickListener(v -> startActivity(new Intent(this, GateCongestionActivity.class)));
+        tabs.addView(congestion, new LinearLayout.LayoutParams(0, dp(48), 1));
         root.addView(tabs);
         status = new TextView(this);
         status.setTextColor(0xffd2d9ec);
