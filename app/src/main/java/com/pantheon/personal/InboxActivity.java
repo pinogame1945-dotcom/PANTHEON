@@ -26,6 +26,7 @@ public final class InboxActivity extends Activity {
     private TextView status,automatic,test,museTest,routineTab,voiceTab;
     private String category="spontaneous";
     private ScrollView scroll;
+    private RoutinePanel routinePanel;
     private final java.util.HashSet<String> collapsed=new java.util.HashSet<>();
     private int limit=100;private String signature="";
     private final Runnable tick=new Runnable(){public void run(){render();main.postDelayed(this,1500);}};
@@ -54,6 +55,9 @@ public final class InboxActivity extends Activity {
         tabs.addView(routineTab,left);tabs.addView(voiceTab,new LinearLayout.LayoutParams(0,-2,1));add(root,tabs);
         if(b!=null)category=b.getString("category","spontaneous");
         scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));body=column();body.setPadding(dp(16),dp(8),dp(16),dp(16));scroll.addView(body);
+        routinePanel=new RoutinePanel(this,()->{signature="";render();});
+        if(RoutineStore.get(this).nextWork()!=Long.MAX_VALUE)RoutineJob.kick(this);
+        String runId=getIntent().getStringExtra("routine_run");if(runId!=null){category="routine";routinePanel.detail(runId);}
         String id=getIntent().getStringExtra("message_id");if(id!=null){String sender=getIntent().getStringExtra("sender");InboxStore.Row row=InboxStore.get(this).find(sender==null?"ChatGPT":sender,id);if(row!=null){category=row.category;detail(row);}}
     }
     @Override protected void onSaveInstanceState(Bundle out){super.onSaveInstanceState(out);out.putString("category",category);}
@@ -99,9 +103,10 @@ public final class InboxActivity extends Activity {
         voiceTab.setBackground(rounded("spontaneous".equals(category)?0x806b79ff:0x30ffffff));
         ArrayList<InboxStore.Row> rows=store.recent(category,limit);StringBuilder key=new StringBuilder();
         for(InboxStore.Row r:rows)key.append(r.localId).append(':').append(r.ack).append(':').append(r.notified).append(':').append(r.opened).append(';');
-        String k=category+"|"+limit+"|"+key;if(k.equals(signature))return;signature=k;body.removeAllViews();
+        String k=category+"|"+limit+"|"+key+("routine".equals(category)?routinePanel.signature():"");if(k.equals(signature))return;signature=k;body.removeAllViews();
         boolean routine="routine".equals(category);
-        add(body,text(routine?"定期依頼への報告":"AIからの自発的な発言",13,muted,false));
+        if(routine){routinePanel.render(body);add(body,text("AI側から直接届いた定期報告（旧方式）",13,muted,false));}
+        else add(body,text("AIからの自発的な発言",13,muted,false));
         if(rows.isEmpty()){add(body,text(routine?"定期報告はまだありません。":"受信メッセージはありません。",15,muted,false));return;}
         if(routine){
             java.util.LinkedHashMap<String,ArrayList<InboxStore.Row>> groups=new java.util.LinkedHashMap<>();

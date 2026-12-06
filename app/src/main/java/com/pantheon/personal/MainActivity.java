@@ -100,7 +100,7 @@ public class MainActivity extends Activity {
     }
     private void inboxModule(LinearLayout parent){
         LinearLayout c=card(parent),r=row();TextView icon=txt("IN",19,0xffb8dfed,true);icon.setGravity(Gravity.CENTER);icon.setBackground(rounded(0x18ffffff,16));r.addView(icon,new LinearLayout.LayoutParams(dp(48),dp(48)));
-        LinearLayout words=column();words.setPadding(dp(14),0,dp(4),0);add(words,txt("INBOX",18,white,true),-2);space(words,5);add(words,txt("AIからのメッセージ・自動受信",12,muted,false),-2);weight(r,words);r.addView(txt("›",27,muted,false));add(c,r,-2);
+        LinearLayout words=column();words.setPadding(dp(14),0,dp(4),0);add(words,txt("INBOX",18,white,true),-2);space(words,5);add(words,txt("AIの自発的な発言・定期タスク",12,muted,false),-2);weight(r,words);r.addView(txt("›",27,muted,false));add(c,r,-2);
         clickable(c,0x25000000,24,()->{android.content.Intent i=new android.content.Intent(this,InboxActivity.class);i.putExtra("dawn",dawn);startActivity(i);});
     }
     private void monitorModule(LinearLayout parent){
