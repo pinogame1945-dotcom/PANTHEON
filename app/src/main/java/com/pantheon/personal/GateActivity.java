@@ -45,6 +45,15 @@ public final class GateActivity extends Activity {
         root.setBackgroundColor(color);
         root.addView(PantheonHeader.create(this, "GATE · 実験", 0xfff7f8ff,
                 this::finish, "⋮", this::menu), new LinearLayout.LayoutParams(-1, dp(56)));
+        LinearLayout tabs = new LinearLayout(this);
+        android.widget.Button member = new android.widget.Button(this);
+        member.setText("入退館"); member.setEnabled(false);
+        android.widget.Button preview = new android.widget.Button(this);
+        preview.setText("公式UI実験");
+        preview.setOnClickListener(v -> startActivity(new Intent(this, GatePreviewActivity.class)));
+        tabs.addView(member, new LinearLayout.LayoutParams(0, dp(48), 1));
+        tabs.addView(preview, new LinearLayout.LayoutParams(0, dp(48), 1));
+        root.addView(tabs);
         status = new TextView(this);
         status.setTextColor(0xffd2d9ec);
         status.setTextSize(12);
