@@ -44,7 +44,7 @@ public final class InboxJob extends JobService {
         if(id==PERIODIC)b.setPeriodic(15*60*1000L).setPersisted(true);
         else if(isTest(id))b.setMinimumLatency(15000L);
         else b.setMinimumLatency(0);
-        try{return scheduler(c).schedule(b.build())==JobScheduler.RESULT_SUCCESS;}catch(RuntimeException e){return false;}
+        try{return scheduler(c).schedule(b.build())==JobScheduler.RESULT_SUCCESS;}catch(RuntimeException e){Diagnostics.record(c,"inbox_schedule",e);return false;}
     }
     static void disable(Context c){scheduler(c).cancel(PERIODIC);}
     static void channels(Context c){
@@ -98,7 +98,7 @@ public final class InboxJob extends JobService {
         return p.getJobId()==PERIODIC;
     }
     @Override public void onDestroy(){for(Run r:runs.values()){r.stopped=true;r.thread.interrupt();}runs.clear();super.onDestroy();}
-    private void recordError(String actor,Exception e){prefs(this).edit().putString("error_"+actor,NexusClient.errorMessage(e)).apply();}
+    private void recordError(String actor,Exception e){Diagnostics.record(this,"inbox_sync",e);prefs(this).edit().putString("error_"+actor,NexusClient.errorMessage(e)).apply();}
     private int sync(Run run,String actor) throws Exception {
         synchronized("muse".equals(actor)?MUSE_LOCK:CHAT_LOCK){
             if(run.stopped)return 0;
@@ -107,22 +107,27 @@ public final class InboxJob extends JobService {
             String sender=InboxClient.sender(actor);
             InboxClient client=new InboxClient(new NexusCredentials(this).loadFor(actor),actor);
             JSONArray data=client.list();
-            int count=0;Exception problem=null;
-            for(int i=0;i<data.length();i++){
-                if(run.stopped)return count;
-                try{if(store.save(new InboxClient.Message(data.getJSONObject(i),actor)))count++;}
-                catch(Exception e){problem=e;}
-            }
-            for(InboxStore.Row row:store.unnotified(sender)){
-                if(run.stopped)return count;
-                try{notifyRow(store,row);}catch(RuntimeException e){problem=e;}
-            }
-            for(InboxStore.Row row:store.unacked(sender)){
-                if(run.stopped)return count;
-                try{store.acked(sender,row.id,client.ack(row.id));}
-                catch(Exception e){problem=e;if(e instanceof NexusClient.ApiException&&(((NexusClient.ApiException)e).http==401||((NexusClient.ApiException)e).http==403))break;}
-            }
-            if(problem!=null)throw problem;
+            java.util.ArrayList<Object> deliveries=new java.util.ArrayList<>();
+            for(int index=0;index<data.length();index++)deliveries.add(data.opt(index));
+            int count=InboxSync.run(deliveries,new InboxSync.Adapter<Object,InboxStore.Row>(){
+                public String deliveryId(Object value){
+                    if(!(value instanceof org.json.JSONObject))return null;
+                    Object id=((org.json.JSONObject)value).opt("message_id");
+                    return id instanceof String?(String)id:null;
+                }
+                public boolean save(Object value)throws Exception{
+                    if(!(value instanceof org.json.JSONObject))throw new java.io.IOException("Invalid inbox delivery");
+                    return store.save(new InboxClient.Message((org.json.JSONObject)value,actor));
+                }
+                public java.util.List<InboxStore.Row> unnotified(){return store.unnotified(sender);}
+                public java.util.List<InboxStore.Row> unacked(){return store.unacked(sender);}
+                public String rowId(InboxStore.Row row){return row.id;}
+                public void notify(InboxStore.Row row){notifyRow(store,row);}
+                public void ack(InboxStore.Row row)throws Exception{store.acked(sender,row.id,client.ack(row.id));}
+                public boolean stopAck(Exception e){return e instanceof NexusClient.ApiException&&(((NexusClient.ApiException)e).http==401||((NexusClient.ApiException)e).http==403);}
+                public boolean stopped(){return run.stopped;}
+                public void error(String stage,Exception e){Diagnostics.record(InboxJob.this,"inbox_"+stage,e);}
+            });
             p.edit().putLong("last_success_"+actor,System.currentTimeMillis()).putInt("last_count_"+actor,count).remove("error_"+actor).apply();
             return count;
         }
