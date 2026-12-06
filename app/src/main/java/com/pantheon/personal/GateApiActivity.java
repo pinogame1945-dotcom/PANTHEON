@@ -51,6 +51,12 @@ public final class GateApiActivity extends Activity {
             c.setPrimaryClip(android.content.ClipData.newPlainText("GATE API 混雑",latest));
             Toast.makeText(this,"混雑データをコピー",Toast.LENGTH_SHORT).show();
         });
+        button(body,"診断をコピー（認証情報なし）",()->{
+            if(busy)return;
+            android.content.ClipboardManager c=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+            c.setPrimaryClip(android.content.ClipData.newPlainText("GATE API 診断",status.getText().toString()));
+            Toast.makeText(this,"診断をコピー",Toast.LENGTH_SHORT).show();
+        });
         consent.setOnCheckedChangeListener((b,v)->controls());
         setContentView(root);controls();
     }
