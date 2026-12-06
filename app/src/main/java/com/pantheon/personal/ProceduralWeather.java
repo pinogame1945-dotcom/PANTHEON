@@ -4,7 +4,7 @@ import android.graphics.Bitmap;
 import java.util.Random;
 import java.util.Arrays;
 
-/** Procedural V5 scene: terrain, atmosphere, forest, and depth-tested stone geometry.
+/** Procedural V4 scene with lunar lighting: terrain, atmosphere, forest, and depth-tested stone geometry.
  * All coordinates refer to an original 900x760 design space. No asset files. */
 final class ProceduralWeather {
     static final int DAWN=0, DAY=1, DUSK=2, NIGHT=3;
@@ -103,8 +103,6 @@ final class ProceduralWeather {
     final boolean night,day,heavy;
     final float sunX,sunY,cloud,moonPhase,moonIllumination,moonlight,moonGlow;
     final Field lunarSurface=new Field(19,19,5123);
-    final Field relief=new Field(31,47,4921);
-    final Field geology=new Field(14,21,8271);
     final int[] pix;
     final float sx,sy;
     final Noise cirrus=new Noise(1849,new int[][]{
@@ -291,7 +289,7 @@ final class ProceduralWeather {
             }
         }
         int col=rgb(r,g,b);
-        if(kind==SNOW)col=blend(col,night?blend(0xff34435d,0xff93adcb,moonlight):0xffc2d1de,.25f);
+        if(kind==SNOW)col=blend(col,night?0xff6981a5:0xffc2d1de,.62f);
         if(kind==FOG)col=blend(col,night?0xff5e6e8c:0xffa0b1c2,.42f);
         return col;
     }
@@ -317,57 +315,23 @@ final class ProceduralWeather {
         }
         return line;
     }
-    /** depth: 0 = far horizon, 1 = near slope. All dimensions are in design space. */
-    void mountain(float[] line,int upper,int lower,float detail,float depth) {
+    void mountain(float[] line,int upper,int lower,float detail) {
         upper=ground(upper);
         lower=ground(lower);
-        float contrast=kind==FOG?.52f:kind==RAIN?.72f:kind==THUNDER?.76f:kind==CLOUDY?.87f:1;
-        float atmosphere=kind==FOG?.76f:kind==RAIN?.47f:kind==THUNDER?.40f:kind==SNOW?.32f:kind==CLOUDY?.29f:kind==PARTLY?.18f:.12f;
-        float light=night?moonlight:kind==CLEAR?1:kind==PARTLY?.62f:kind==CLOUDY?.13f:0;
-        int air=sky(480);
-        int rim=night?0xffa6c2ed:day?0xffd2e1ea:0xffe9b4ae;
-        int snow=night?blend(0xff354760,0xffa9c0df,moonlight):0xffdce5ed;
-        float width=mix(19,36,depth);
-        int sample=Math.max(1,Math.round(7*sx));
         for(int i=0;i<w;i++) {
             if((i&31)==0)cancelled();
-            float x=i/sx,u=x/900;
-            float slope=(line[Math.min(w-1,i+sample)]-line[Math.max(0,i-sample)])/(2*sample/sx);
-            slope=Math.max(-1.7f,Math.min(1.7f,slope));
-            float face=slope*(sunX>x?-1:1);
+            float slope=(line[Math.min(w-1,i+3)]-line[Math.max(0,i-3)])*sx/6;
             int from=Math.max(0,(int)(line[i]*sy));
             for(int j=from;j<h;j++) {
                 float y=j/sy,dep=y-line[i];
-                float v=clamp(y/760);
-                // Coherent gullies run down the slopes, not screen-space white noise.
-                float shifted=clamp((x+dep*slope*.38f+18*(geology.get(u,v)-.5f))/900);
-                float broad=geology.get(shifted,clamp(v*.85f+depth*.12f));
-                float ribs=relief.get(shifted,clamp(v*.40f+depth*.53f));
-                float tex=texture.get(shifted,clamp(y/1600));
-                int c=blend(upper,lower,smooth(0,220,dep));
-                float material=contrast*mix(.62f,1.22f,depth);
-                c=tint(c,material*((broad-.5f)*width+(ribs-.5f)*detail*1.45f+(tex-.5f)*detail*.7f+face*detail*.36f*exp(-Math.max(0,dep)/118)));
-                c=blend(c,broad>.5f?0xff556486:0xff293e58,Math.abs(broad-.5f)*.20f*material);
-                if(kind==RAIN||kind==THUNDER) {
-                    float wet=smooth(.42f,.76f,ribs)*mix(.045f,.20f,depth);
-                    c=blend(shade(c,mix(.98f,.83f,depth)*(.94f+.06f*broad)),0xff728399,wet);
-                }
-                if(kind==SNOW) {
-                    float cap=smooth(.33f,.71f,broad+.24f*exp(-Math.max(0,dep)/95)-.11f*Math.abs(slope));
-                    c=blend(c,snow,cap*mix(.54f,.80f,depth));
-                }
-                // Illuminated crests remain subtle and obey distance and weather.
-                float edge=exp(-Math.max(0,dep)/8)*(.45f+.55f*clamp(.5f+face));
-                c=blend(c,rim,edge*light*mix(.07f,.17f,depth));
-                float aerial=atmosphere*(1-depth*.78f)*mix(.78f,1.07f,smooth(0,180,dep));
-                c=blend(c,air,aerial);
+                int c=blend(upper,lower,smooth(0,210,dep));
+                float tex=texture.get(clamp((i/sx+dep*Math.max(-1.5f,Math.min(1.5f,slope))*.24f)/900),clamp(y/1600));
+                c=tint(c,(tex-.5f)*detail+Math.max(-1,Math.min(1,slope))*detail*.22f*exp(-dep/75));
                 pix[j*w+i]=blend(pix[j*w+i],c,smooth(-1,1,dep));
             }
         }
     }
     void mist(float center,float width,float strength,int color,int seed) {
-        // Valley fog is an explicit weather effect, not a permanent scenic layer.
-        if(kind!=FOG)return;
         if(night) {
             color=rgb(((color>>16)&255)*mix(.37f,.69f,moonlight),((color>>8)&255)*mix(.48f,.80f,moonlight),(color&255)*mix(.65f,1.02f,moonlight));
             strength*=.85f;
@@ -376,8 +340,10 @@ final class ProceduralWeather {
             color=rgb(((color>>16)&255)*.89f,((color>>8)&255)*1.1f,(color&255)*1.08f);
             strength*=.78f;
         }
-        strength=Math.min(1,strength*1.8f);
-        color=night?0xff7484a5:0xffc2cdd8;
+        if(kind==FOG) {
+            strength=Math.min(1,strength*1.8f);
+            color=night?0xff7484a5:0xffc2cdd8;
+        }
         for(int i=0;i<w;i++) {
             float u=(float)i/w,curve=center+14*(float)Math.sin(u*8+seed)+10*(float)Math.sin(u*17+seed*.8);
             int j0=Math.max(0,(int)((curve-3*width)*sy)),j1=Math.min(h,(int)((curve+3*width)*sy)+1);
@@ -405,10 +371,6 @@ final class ProceduralWeather {
         }
     }
     void landscape() {
-        // Two overlapping distant ridges, especially visible on the left.
-        mountain(ridge(486,new float[][]{
-            {.11f,73,.24f},{.31f,91,.27f},{.61f,38,.24f},{.89f,55,.24f}
-        },7,101),0xff787eab,0xff525e8a,10,.04f);
         mountain(ridge(518,new float[][]{
             {
                 .52f,103,.42f
@@ -417,7 +379,7 @@ final class ProceduralWeather {
             },{
                 .88f,42,.26f
             }
-        },10,3),0xff6064aa,0xff505d97,17,.20f);
+        },10,3),0xff6064aa,0xff505d97,13);
         mountain(ridge(554,new float[][]{
             {
                 .43f,75,.33f
@@ -426,7 +388,7 @@ final class ProceduralWeather {
             },{
                 .94f,45,.20f
             }
-        },10,5),0xff425391,0xff324880,21,.37f);
+        },10,5),0xff425391,0xff324880,16);
         mist(559,23,.70f,0xffab9bcd,1);
         float[] l=ridge(611,new float[][]{
             {
@@ -437,7 +399,7 @@ final class ProceduralWeather {
                 .96f,38,.24f
             }
         },13,17);
-        mountain(l,0xff2f427a,0xff203662,28,.55f);
+        mountain(l,0xff2f427a,0xff203662,22);
         trees(l,460,61,6,0xff2b3d71);
         mist(610,31,.80f,0xff9f97ca,3);
         l=ridge(666,new float[][]{
@@ -453,7 +415,7 @@ final class ProceduralWeather {
             float u=(float)i/w;
             if(u>.74f&&u<.95f)l[i]=Math.min(l[i],554+Math.max(Math.abs(u-.845f)-.070f,0)*270);
         }
-        mountain(l,0xff223467,0xff132750,32,.75f);
+        mountain(l,0xff223467,0xff132750,24);
         trees(l,520,70,9,0xff1b2d5c);
         mist(663,28,.60f,0xff7780b7,4);
         for(int j=Math.max(0,(int)(530*sy));j<Math.min(h,(int)(577*sy));j++)for(int i=Math.max(0,(int)(665*sx));i<Math.min(w,(int)(850*sx));i++) {
@@ -465,8 +427,6 @@ final class ProceduralWeather {
         }
         new Temple(this).draw();
         mist(695,40,.72f,0xff7b84b7,9);
-        // Lower-left shoulder breaks the large flat foreground silhouette.
-        mountain(ridge(708,new float[][]{{.12f,115,.31f},{.39f,47,.29f},{.85f,29,.20f}},12,73),0xff253b69,0xff15294c,30,.82f);
         l=ridge(763,new float[][]{
             {
                 .03f,157,.48f
@@ -476,7 +436,7 @@ final class ProceduralWeather {
                 .93f,55,.32f
             }
         },14,39);
-        mountain(l,0xff192c50,0xff0d1d3b,34,1);
+        mountain(l,0xff12234c,0xff0c1a37,16);
         trees(l,560,80,10,0xff112048);
         mist(751,39,.37f,0xff5d6da6,5);
         if(kind==FOG) {
@@ -484,7 +444,7 @@ final class ProceduralWeather {
             mist(630,100,.70f,0xff6a7b9d,33);
         }
         for(int j=0;j<h;j++) {
-            float a=smooth(706,759,j/sy);
+            float a=smooth(665,759,j/sy);
             if(a>0)for(int i=0;i<w;i++)pix[j*w+i]=blend(pix[j*w+i],base,a);
         }
     }

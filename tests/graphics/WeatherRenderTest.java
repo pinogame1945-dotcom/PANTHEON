@@ -40,13 +40,13 @@ public final class WeatherRenderTest {
         check(LunarPhase.litDistance(.25,10,0,32)>0&&LunarPhase.litDistance(.75,10,0,32)<0,"wax/wane");
         check(LunarPhase.litDistance(.25,-10,0,32)<0&&LunarPhase.litDistance(.75,-10,0,32)>0,"wax/wane reverse");
         check(LunarPhase.litDistance(.5,0,0,32)>0,"full");
-        // Test the actual valley-fog draw path for all 28 weather/time pairs.
+        // V4 scenic mist is restored for every weather, including clear skies.
         for(int k=0;k<7;k++)for(int p=0;p<4;p++) {
             ProceduralWeather renderer=new ProceduralWeather(W,H,p,k,0xff182c5b,0xff070f24,.5f,.5f,.5f);
             Arrays.fill(renderer.pix,0xff203040);
             int[] before=renderer.pix.clone();
             renderer.mist(559,23,.70f,0xffab9bcd,1);
-            check(Arrays.equals(before,renderer.pix)==(k!=ProceduralWeather.FOG),"fog gating "+k+"/"+p);
+            check(!Arrays.equals(before,renderer.pix),"restored V4 scenic mist "+k+"/"+p);
         }
         File dir=new File(args[0]);dir.mkdirs();
         String[] names={"Clear","Partly cloudy","Cloudy","Fog","Rain","Snow","Thunder"};
@@ -70,6 +70,6 @@ public final class WeatherRenderTest {
         float[] values={0,.125f,.25f,.5f,.75f,.875f};
         for(int i=0;i<values.length;i++)tile(m,scene(3,0,values[i]),i%3,i/3,"Moon age "+String.format(java.util.Locale.ROOT,"%.1f",values[i]*LunarPhase.PERIOD_DAYS)+" d");
         m.dispose();ImageIO.write(moons,"png",new File(dir,"moon-grid.png"));
-        System.out.println("Weather render: 28 weather/time combinations, fog gating and 6 moon phases PASS");
+        System.out.println("Weather render: 28 weather/time combinations, restored V4 mist and 6 moon phases PASS");
     }
 }
