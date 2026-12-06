@@ -158,11 +158,14 @@ final class FitPlaceClient {
         Set<String> live=new HashSet<>();
         for(HttpCookie c:cookies.getCookieStore().getCookies()){
             String k=key(c);live.add(k);
-            if(identities.get(k)!=c||!deadlines.containsKey(k)){
-                long age=c.getMaxAge();
-                long span=age<0?LOCAL_SESSION_LIMIT:Math.min(age,LOCAL_SESSION_LIMIT/1000)*1000;
-                deadlines.put(k,now+span);identities.put(k,c);
-            }
+            HttpCookie previous=identities.get(k);
+            long age=c.getMaxAge();
+            long span=age<0?LOCAL_SESSION_LIMIT:Math.min(age,LOCAL_SESSION_LIMIT/1000)*1000;
+            long deadline=now+span;
+            // The same cookie value never gains lifetime merely by being serialized or read.
+            if(previous!=null&&Objects.equals(previous.getValue(),c.getValue())&&deadlines.containsKey(k))
+                deadline=Math.min(deadline,deadlines.get(k));
+            deadlines.put(k,deadline);identities.put(k,c);
         }
         deadlines.keySet().retainAll(live);identities.keySet().retainAll(live);
     }
@@ -174,7 +177,7 @@ final class FitPlaceClient {
             if(c.hasExpired()||expiry<=now)continue;
             array.put(new JSONObject().put("name",c.getName()).put("value",c.getValue())
                 .put("domain",c.getDomain()).put("path",c.getPath()).put("secure",c.getSecure())
-                .put("httpOnly",c.isHttpOnly()).put("version",c.getVersion()).put("expires",expiry));
+                .put("httpOnly",c.isHttpOnly()).put("version",c.getVersion()).put("ports",c.getPortlist()).put("expires",expiry));
         }
         return array.length()==0?null:new JSONObject().put("cookies",array);
     }
@@ -188,10 +191,12 @@ final class FitPlaceClient {
             if(expiry<=now||expiry-now>LOCAL_SESSION_LIMIT)continue;
             HttpCookie c=new HttpCookie(row.getString("name"),row.getString("value"));
             String domain=row.optString("domain","");
-            if(!domain.isEmpty()&&!HttpCookie.domainMatches(domain,uri.getHost())&&!domain.equalsIgnoreCase(uri.getHost()))continue;
+            String normalized=domain.toLowerCase(Locale.ROOT);if(normalized.startsWith("."))normalized=normalized.substring(1);
+            if(!normalized.isEmpty()&&!normalized.equals("api.app.fitplace.jp")&&!normalized.equals("app.fitplace.jp")&&!normalized.equals("fitplace.jp"))continue;
             if(!domain.isEmpty())c.setDomain(domain);
             c.setPath(row.optString("path","/"));c.setSecure(row.optBoolean("secure"));
             c.setHttpOnly(row.optBoolean("httpOnly"));c.setVersion(row.optInt("version",0));
+            if(!row.isNull("ports"))c.setPortlist(row.getString("ports"));
             c.setMaxAge(Math.max(1,(expiry-now+999)/1000));
             cookies.getCookieStore().add(uri,c);deadlines.put(key(c),expiry);identities.put(key(c),c);
         }
