@@ -12,13 +12,13 @@ assert any(e.get(ns+"name") == ".GatePreviewActivity" and e.get(ns+"exported") =
            and e.get(ns+"process") == ":gatepreview" for e in manifest.findall("application/activity"))
 assert "GatePreviewActivity.class" in gate
 for required in ["getApplicationInfo", "new ZipFile(info.sourceDir)", "assets/public/",
-                 "setDataDirectorySuffix", "setBlockNetworkLoads(true)", "connect-src 'none'",
+                 "setDataDirectorySuffix", "setBlockNetworkLoads(true)", "connect-src 'self'",
                  "form-action 'none'", "setAcceptCookie(false)", "setDomStorageEnabled(false)",
-                 "setAllowFileAccess(false)", "setAllowContentAccess(false)", "setGeolocationEnabled(false)",
+                 "setAllowFileAccess(false)", "setAllowContentAccess(false)", "setGeolocationEnabled(false)", "onConsoleMessage", "localMisses",
                  "shouldInterceptRequest", "IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS",
                  "h.cancel()"]:
     assert required in preview, required
 for forbidden in ["addJavascriptInterface(", "evaluateJavascript(", "h.proceed(",
-                  "api.app.fitplace.jp", "setBlockNetworkLoads(false)"]:
+                  "api.app.fitplace.jp", "setBlockNetworkLoads(false)", "FLAG_SECURE"]:
     assert forbidden not in preview, forbidden
 print("GATE preview static configuration PASS")
