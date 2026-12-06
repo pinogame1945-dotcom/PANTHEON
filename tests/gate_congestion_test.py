@@ -26,3 +26,7 @@ assert "boolean ready=GateCongestionService.connected;" in activity
 assert "if(!GateCongestionService.connected)" in activity
 assert "connected&&GateCongestionService.buttonAvailable" not in activity
 assert "!GateCongestionService.connected||!GateCongestionService.buttonAvailable" not in activity
+
+assert "GateCongestionCards.parse(visible)" in service
+assert "getBoundsInScreen(bounds)" in service
+assert 'json.put("stores",stores)' in service
