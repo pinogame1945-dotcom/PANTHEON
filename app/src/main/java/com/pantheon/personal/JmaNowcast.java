@@ -201,6 +201,20 @@ final class JmaNowcast {
             return cloud<=10?0:cloud<=30?1:cloud<=70?2:3;
         return model;
     }
+    /** Visual density only; radar intensity bands are not a measured accumulation. */
+    static int particleCount(int code,int level,double modeledAmount){
+        boolean precip=(code>=51&&code<=67)||(code>=71&&code<=77)
+            ||(code>=80&&code<=82)||code==85||code==86||(code>=95&&code<=99);
+        if(!precip)return 0;
+        if(level>=2&&level<=9){
+            int[] counts={0,0,32,75,115,155,195,235,270,300};
+            return counts[level];
+        }
+        // When the model's precipitation category is retained (e.g. snow,
+        // thunder or uncertain no-echo), keep its animation consistent too.
+        double amount=Double.isFinite(modeledAmount)?Math.max(0,Math.min(15,modeledAmount)):2;
+        return Math.min(300,(int)(85+amount*12));
+    }
     static String summary(JSONObject forecast,long now){
         int l=level(forecast,now);if(l<1)return "降水実況：未取得・欠測・期限切れ";
         long at=forecast.optJSONObject(KEY).optLong("observed");
