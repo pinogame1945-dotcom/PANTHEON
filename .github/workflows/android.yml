@@ -52,6 +52,7 @@ jobs:
           python3 tests/chronos_test.py
           python3 tests/atlas_test.py
           python3 tests/mimir_test.py
+          python3 tests/gate_test.py
           mkdir -p "$RUNNER_TEMP/memoria-tests"
           javac -d "$RUNNER_TEMP/memoria-tests" app/src/main/java/com/pantheon/personal/MemoriaQuery.java tests/MemoriaQueryTest.java
           java -cp "$RUNNER_TEMP/memoria-tests" com.pantheon.personal.MemoriaQueryTest
