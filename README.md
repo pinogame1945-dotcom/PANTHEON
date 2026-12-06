@@ -1,6 +1,6 @@
 # PANTHEON
 
-**Current version: v0.35.7** — Android personal dashboard and AI orchestration app.
+**Current version: v0.35.8** — Android personal dashboard and AI orchestration app.
 
 ## Current features
 
@@ -250,3 +250,8 @@ Build: JDK 17, Gradle 8.9, Android SDK 35, `gradle :app:assembleDebug`.
 
 ## v0.35.7 — GATE accessibility shortcut readiness fix
 - A connected accessibility service is sufficient to arm capture. OS button availability remains informational rather than blocking setup; actual shortcut callback is separately tracked. Capture still requires the explicit shortcut press within the two-minute arm window, the target package check, and existing sensitive-node exclusions. No automatic capture or expanded permission. Device verification pending.
+
+
+## v0.35.8 — GATE multi-store congestion capture
+- Associate visible store names, counts, conditions and optional displayed update times using node bounds within the congestion section. Reject unresolved, overlapping or duplicate rows; do not infer missing names or numbers. Save schema v2 stores array; old single result remains readable. No additional permissions, automated capture, raw text persistence or external transmission.
+- Synthetic geometry regression fixture based on the reported two-store home layout. Real accessibility bounds and text granularity remain unverified; screenshot layout is not proof of node layout.
