@@ -27,3 +27,12 @@ for required in ["footer-button-qr", ".qr-container > img", "MAX_QR_CHECKS=48", 
 assert gate.count("evaluateJavascript(") == 2
 for forbidden in ["screenBrightness", "FLAG_KEEP_SCREEN_ON", "document.cookie", "localStorage", "toDataURL"]:
     assert forbidden not in gate, forbidden
+
+shortcuts=(src/"ModuleShortcuts.java").read_text()
+assert "ModuleShortcuts.show(this,dawn)" in main
+for target in ["MainActivity","MemoriaActivity","MimirActivity","ClipboardActivity","NotificationActivity","MonitorActivity","ChronosActivity","AtlasActivity","GateActivity","GateStatsActivity","NexusActivity","InboxActivity"]:
+    assert target+".class" in shortcuts, target
+for required in ["requestPinShortcut", "isRequestPinShortcutSupported", "getPinnedShortcuts", "setActivity(new ComponentName(activity,MainActivity.class))", "com.pantheon.personal.WIDGET_WEATHER", 'intent.putExtra("notes",true)', "Icon.createWithAdaptiveBitmap"]:
+    assert required in shortcuts, required
+assert shortcuts.count("new Entry(")==13
+print("Module shortcut routes static checks PASS")
