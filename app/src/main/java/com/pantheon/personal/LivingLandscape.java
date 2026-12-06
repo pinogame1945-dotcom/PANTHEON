@@ -67,7 +67,7 @@ final class LivingLandscape extends View {
         this.weather=weather;
         this.top=top;
         this.base=base;
-        disk=new AtomicFile(new File(c.getCacheDir(),"procedural-last-v2.cache"));
+        disk=new AtomicFile(new File(c.getCacheDir(),"procedural-last-v3.cache"));
         LastFrame f=lastFrame;
         if(f!=null&&f.matches(top,base))scene=f.bitmap;
         Random random=new Random(934);

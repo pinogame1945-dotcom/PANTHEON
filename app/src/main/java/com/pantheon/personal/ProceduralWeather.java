@@ -366,6 +366,8 @@ final class ProceduralWeather {
         }
     }
     void mist(float center,float width,float strength,int color,int seed) {
+        // Valley fog is an explicit weather effect, not a permanent scenic layer.
+        if(kind!=FOG)return;
         if(night) {
             color=rgb(((color>>16)&255)*mix(.37f,.69f,moonlight),((color>>8)&255)*mix(.48f,.80f,moonlight),(color&255)*mix(.65f,1.02f,moonlight));
             strength*=.85f;
@@ -374,14 +376,8 @@ final class ProceduralWeather {
             color=rgb(((color>>16)&255)*.89f,((color>>8)&255)*1.1f,(color&255)*1.08f);
             strength*=.78f;
         }
-        if(kind==RAIN||kind==THUNDER) {
-            strength=Math.min(1,strength*1.24f);
-            color=blend(color,sky(480),.34f);
-        }
-        if(kind==FOG) {
-            strength=Math.min(1,strength*1.8f);
-            color=night?0xff7484a5:0xffc2cdd8;
-        }
+        strength=Math.min(1,strength*1.8f);
+        color=night?0xff7484a5:0xffc2cdd8;
         for(int i=0;i<w;i++) {
             float u=(float)i/w,curve=center+14*(float)Math.sin(u*8+seed)+10*(float)Math.sin(u*17+seed*.8);
             int j0=Math.max(0,(int)((curve-3*width)*sy)),j1=Math.min(h,(int)((curve+3*width)*sy)+1);
