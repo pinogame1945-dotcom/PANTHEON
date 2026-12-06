@@ -3,11 +3,7 @@ package com.pantheon.personal;
 import android.net.Uri;
 import org.json.JSONArray;
 import org.json.JSONObject;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.net.URL;
-import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import javax.net.ssl.HttpsURLConnection;
 
@@ -49,22 +45,14 @@ final class InboxClient {
         return received;
     }
     private JSONObject call(String method,String path) throws Exception {
-        HttpsURLConnection c=(HttpsURLConnection)new URL((muse?NexusClient.MUSE_BASE:NexusClient.BASE)+path).openConnection();
+        HttpsURLConnection c=SitesTransport.open(muse?NexusClient.MUSE_BASE:NexusClient.BASE,path,method,tokens,muse);
         try{
-            c.setInstanceFollowRedirects(false);c.setConnectTimeout(15000);c.setReadTimeout(30000);c.setUseCaches(false);
-            c.setRequestMethod(method);c.setRequestProperty("Accept","application/json");
-            c.setRequestProperty("Authorization","Bearer "+tokens.api);
-            if(!muse)c.setRequestProperty("OAI-Sites-Authorization","Bearer "+tokens.sites);
             if("POST".equals(method))c.setRequestProperty("Content-Length","0");
             int status=c.getResponseCode();
             if(status!=200)throw new NexusClient.ApiException(status,"INBOX HTTP "+status);
             String type=c.getContentType();
             if(type==null||!type.toLowerCase(Locale.ROOT).contains("json"))throw new IOException("Invalid response type");
-            try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
-                byte[] buf=new byte[8192];int n;
-                while((n=in.read(buf))!=-1){if(out.size()+n>4*1024*1024)throw new IOException("Response too large");out.write(buf,0,n);}
-                return new JSONObject(new String(out.toByteArray(),StandardCharsets.UTF_8));
-            }
+            return new JSONObject(SitesTransport.readText(c.getInputStream(),4*1024*1024,"Empty response","Response too large"));
         }finally{c.disconnect();}
     }
 }

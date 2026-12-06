@@ -2,11 +2,9 @@ package com.pantheon.personal;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import javax.net.ssl.HttpsURLConnection;
@@ -61,13 +59,8 @@ final class NexusClient {
         return job;
     }
     private JSONObject call(String method,String path,JSONObject payload) throws Exception {
-        HttpsURLConnection conn=(HttpsURLConnection)new URL((muse?MUSE_BASE:BASE)+path).openConnection();
+        HttpsURLConnection conn=SitesTransport.open(muse?MUSE_BASE:BASE,path,method,tokens,muse);
         try{
-            conn.setInstanceFollowRedirects(false);
-            conn.setConnectTimeout(15000);conn.setReadTimeout(30000);conn.setUseCaches(false);
-            conn.setRequestMethod(method);conn.setRequestProperty("Accept","application/json");
-            conn.setRequestProperty("Authorization","Bearer "+tokens.api);
-            if(!muse)conn.setRequestProperty("OAI-Sites-Authorization","Bearer "+tokens.sites);
             if(payload!=null){
                 byte[] bytes=payload.toString().getBytes(StandardCharsets.UTF_8);
                 conn.setDoOutput(true);conn.setRequestProperty("Content-Type","application/json; charset=UTF-8");
@@ -90,12 +83,7 @@ final class NexusClient {
         }finally{conn.disconnect();}
     }
     private static JSONObject readJson(InputStream stream) throws Exception {
-        if(stream==null)throw new IOException("空の応答");
-        try(InputStream in=stream;ByteArrayOutputStream out=new ByteArrayOutputStream()){
-            byte[] buf=new byte[8192];int n;
-            while((n=in.read(buf))!=-1){if(out.size()+n>2*1024*1024)throw new IOException("応答が大きすぎます");out.write(buf,0,n);}
-            return new JSONObject(new String(out.toByteArray(),StandardCharsets.UTF_8));
-        }
+        return new JSONObject(SitesTransport.readText(stream,2*1024*1024,"空の応答","応答が大きすぎます"));
     }
     static String errorMessage(Exception e){
         if(e instanceof ApiException)return e.getMessage();
