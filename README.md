@@ -1,6 +1,6 @@
 # PANTHEON
 
-**Current version: v0.35.6** — Android personal dashboard and AI orchestration app.
+**Current version: v0.35.7** — Android personal dashboard and AI orchestration app.
 
 ## Current features
 
@@ -246,3 +246,7 @@ Build: JDK 17, Gradle 8.9, Android SDK 35, `gradle :app:assembleDebug`.
 - Add independent congestion tab. Enable the dedicated GATE accessibility service and its Android accessibility button; arm capture from GATE, manually open a single store's congestion view in FIT PLACE and press the accessibility button within two minutes. No automatic navigation or passive inspection. Service checks the exact target package, skips editable/password/sensitive nodes, bounds traversal, and consumes the in-memory arm after a valid target capture.
 - Strict extraction of visible congestion labels, optional count and optional explicitly formatted store label. Ambiguous candidates are rejected; unknown values stay null. Save latest candidate only in app-private preferences with local capture time (not server sync time); manual JSON copy and deletion. No raw screen text persistence, screen images, credentials, QR extraction or external transmission by this feature. No private API requests. QR tab and offline preview preserved.
 - Tests cover parser and wiring. Real FIT PLACE accessibility-tree exposure, Android shortcut behavior, store association and count semantics require device verification; do not interpret candidate values as verified live occupancy.
+
+
+## v0.35.7 — GATE accessibility shortcut readiness fix
+- A connected accessibility service is sufficient to arm capture. OS button availability remains informational rather than blocking setup; actual shortcut callback is separately tracked. Capture still requires the explicit shortcut press within the two-minute arm window, the target package check, and existing sensitive-node exclusions. No automatic capture or expanded permission. Device verification pending.
