@@ -92,6 +92,7 @@ public class MainActivity extends Activity {
         localClipboard.addPrimaryClipChangedListener(localClipListener);
         weatherScreen.resumeRadar();
         weather.resume();
+        RainAlertJob.schedule(this);
         refreshHandler.postDelayed(periodic,300000);
         refreshHandler.removeCallbacks(aiTick);
         refreshHandler.post(aiTick);
@@ -113,6 +114,10 @@ public class MainActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int req,String[] p,int[] grants) {
         super.onRequestPermissionsResult(req,p,grants);
+        if(RainAlertJob.permissionResult(req)) {
+            RainAlertJob.schedule(this);
+            if(weather.allowed())weather.refresh(true);
+        }
         if(req==Weather.REQUEST) {
             if(weather.allowed())weather.refresh(true);
             else {
