@@ -35,3 +35,6 @@ print("GATE API static session, scope and consent configuration PASS")
 for required in ["inspectError(con)", "getErrorStream()", "out.size()+n>32768", "classifyError(message)", "Cookie件数"]:
     assert required in client, required
 assert 'step("エラー分類: "+classifyError(message))' in client
+
+for required in ["renderCards(response)", "authPanel.setVisibility(session?View.GONE:View.VISIBLE)", "private static int level", "row.isNull(\"count\")", "row.isNull(\"sync_at\")", "diagnostics.setVisibility(View.GONE)", "表示できる混雑データがありません"]:
+    assert required in ui, required
