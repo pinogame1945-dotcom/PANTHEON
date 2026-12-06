@@ -213,6 +213,11 @@ final class Weather {
                 }
                 if(result.optJSONObject("current")==null||result.optJSONObject("hourly")==null||result.optJSONObject("daily")==null)throw new IOException("Incomplete forecast");
                 final JSONObject forecast=result;
+                // Only use local radar for a reasonably accurate location; model fallback is always available.
+                if(loc.hasAccuracy()&&loc.getAccuracy()<=500&&System.currentTimeMillis()-loc.getTime()<300000){
+                    JSONObject observation=JmaNowcast.fetch(lat,lon);
+                    if(observation!=null)forecast.put(JmaNowcast.KEY,observation);
+                }
 
                 main.post(()->{
                     if(stopped||generation!=token)return;
@@ -335,13 +340,16 @@ final class Weather {
         return "↑ "+fmt(value("daily","temperature_2m_max",0),"°")+" / ↓ "+fmt(value("daily","temperature_2m_min",0),"°");
     }
     int code() {
-        return (int)currentCode(current("weather_code"));
+        return JmaNowcast.displayCode(data,System.currentTimeMillis());
     }
     static int currentCode(double v) {
         return Double.isFinite(v)?(int)v:-1;
     }
     String condition() {
         return condition(code());
+    }
+    String nowcastSummary() {
+        return JmaNowcast.summary(data,System.currentTimeMillis());
     }
     static String condition(int c) {
         if(c<0)return "天気未取得";
@@ -360,7 +368,8 @@ final class Weather {
     }
     String timeLabel() {
         if(updated==0)return status;
-        return status+" · "+new java.text.SimpleDateFormat("HH:mm",Locale.JAPAN).format(new Date(updated))+"取得";
+        return status+" · "+new java.text.SimpleDateFormat("HH:mm",Locale.JAPAN).format(new Date(updated))+"取得"
+            +(code()!=currentCode(current("weather_code"))?" · 気象庁実況で補正":"");
     }
     int firstHour() {
         String t=text("time");
