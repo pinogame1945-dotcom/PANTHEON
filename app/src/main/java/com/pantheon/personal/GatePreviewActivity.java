@@ -28,6 +28,8 @@ public final class GatePreviewActivity extends Activity {
     private final java.util.concurrent.atomic.AtomicInteger localMisses = new java.util.concurrent.atomic.AtomicInteger();
     private final java.util.concurrent.atomic.AtomicInteger blockedRequests = new java.util.concurrent.atomic.AtomicInteger();
     private int consoleErrors;
+    private final Map<String,Integer> errorKinds=new TreeMap<>();
+    private final Map<String,Integer> missingKinds=new TreeMap<>();
     private String lastErrorType = "なし";
     private int dp(float v) { return PantheonHeader.dp(this,v); }
 
@@ -97,6 +99,13 @@ public final class GatePreviewActivity extends Activity {
                         else if(m.contains("not implemented")||m.contains("capacitor"))lastErrorType="ネイティブ機能依存";
                         else if(m.contains("storage"))lastErrorType="Storage";
                         else lastErrorType="その他JavaScriptエラー";
+                        String kind=lastErrorType;
+                        if(m.contains("content security policy")){
+                            for(String directive:new String[]{"connect-src","script-src","style-src","img-src","font-src","worker-src","frame-src","form-action","default-src"}){
+                                if(m.contains("\""+directive)||m.contains("'"+directive)||m.contains(directive+" ")) {kind="CSP "+directive;break;}
+                            }
+                        }
+                        increment(errorKinds,kind);
                     }
                     return true;
                 }
@@ -107,7 +116,7 @@ public final class GatePreviewActivity extends Activity {
                 .setTitle("GATE オフライン診断")
                 .setMessage("ローカル読込成功: "+localHits.get()+"\nローカル未発見: "+localMisses.get()
                     +"\n遮断リクエスト: "+blockedRequests.get()+"\nJSエラー: "+consoleErrors
-                    +"\n直近分類: "+lastErrorType+"\n外部通信は禁止のままです。")
+                    +"\n直近分類: "+lastErrorType+"\n\nJS分類（累積）:\n"+summary(errorKinds)+"\n未発見の種類:\n"+summary(missingKinds)+"\n外部通信は禁止のままです。")
                 .setPositiveButton("閉じる",null).show());
             root.addView(diagnostics,new LinearLayout.LayoutParams(-1,dp(44)));
             LinearLayout routes=new LinearLayout(this);
@@ -136,7 +145,7 @@ public final class GatePreviewActivity extends Activity {
         try {
             ZipEntry e=apk.getEntry(PREFIX+name);
             if(e==null&&!name.contains("."))e=apk.getEntry(PREFIX+name+"/index.html");
-            if(e==null||e.isDirectory()||e.getSize()<0||e.getSize()>16L*1024*1024){localMisses.incrementAndGet();return denied();}
+            if(e==null||e.isDirectory()||e.getSize()<0||e.getSize()>16L*1024*1024){localMisses.incrementAndGet();increment(missingKinds,assetKind(name));return denied();}
             localHits.incrementAndGet();
             String mime=mime(e.getName());
             Map<String,String> headers=new HashMap<>();
@@ -146,6 +155,28 @@ public final class GatePreviewActivity extends Activity {
             return new WebResourceResponse(mime,mime.startsWith("text/")||mime.contains("javascript")||mime.contains("json")?"UTF-8":null,
                     200,"OK",headers,apk.getInputStream(e));
         }catch(Exception e){return denied();}
+    }
+    private static void increment(Map<String,Integer> map,String key){
+        synchronized(map){map.put(key,map.getOrDefault(key,0)+1);}
+    }
+    private static String summary(Map<String,Integer> map){
+        synchronized(map){
+            if(map.isEmpty())return "なし";
+            StringBuilder b=new StringBuilder();
+            for(Map.Entry<String,Integer> e:map.entrySet())b.append(e.getKey()).append(": ").append(e.getValue()).append("\n");
+            return b.toString();
+        }
+    }
+    private static String assetKind(String name){
+        if(name.startsWith("_nuxt/builds/meta/"))return "Nuxt build meta";
+        if(name.equals("_nuxt/builds/latest.json"))return "Nuxt latest";
+        if(name.endsWith(".json"))return "JSON";
+        if(name.endsWith(".html"))return "HTML";
+        if(name.endsWith(".js")||name.endsWith(".mjs"))return "JavaScript";
+        if(name.endsWith(".css"))return "CSS";
+        if(name.endsWith(".woff")||name.endsWith(".woff2")||name.endsWith(".ttf"))return "Font";
+        if(name.endsWith(".png")||name.endsWith(".jpg")||name.endsWith(".svg")||name.endsWith(".webp"))return "Image";
+        return "Other";
     }
     private static String mime(String name){
         String n=name.toLowerCase(Locale.ROOT);
