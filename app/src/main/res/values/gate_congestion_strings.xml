@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gate_congestion_accessibility_description">GATEの混雑取得実験。取得準備後、FIT PLACEの混雑画面でユーザー補助ボタンを押した場合のみ、表示された混雑度と人数の候補を端末内に保存します。自動操作や認証情報の保存、外部送信は行いません。</string>
+</resources>
