@@ -217,7 +217,7 @@ public final class GateActivity extends Activity {
     private void beginQr(){
         if(!resumed||failed||web==null)return;
         if(!homePage()){
-            autoPending=true;web.loadUrl(HOME);return;
+            status.setText("公式ページでログインし、マイページを開いてください。");return;
         }
         if(!pageReady){autoPending=true;return;}
         autoPending=false;
@@ -271,6 +271,7 @@ public final class GateActivity extends Activity {
     }
     private void showError() {
         failed = true;
+        cancelQr(true);
         status.setText("表示できません。メニューから再読込またはブラウザをお試しください。");
     }
     private void menu(View anchor) {
