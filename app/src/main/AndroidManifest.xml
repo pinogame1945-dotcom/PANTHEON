@@ -33,6 +33,8 @@
         <activity android:name=".ChronosActivity" android:exported="false"/>
         <activity android:name=".AtlasActivity" android:exported="false"/>
         <activity android:name=".MemoriaActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
+        <activity android:name=".MimirActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
+        <service android:name=".MimirJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
         <service android:name=".AtlasJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
         <receiver android:name=".AtlasReceiver" android:exported="false">
             <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/></intent-filter>

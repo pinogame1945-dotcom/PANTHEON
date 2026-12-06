@@ -6,7 +6,7 @@ import android.os.CancellationSignal;
 import java.util.*;
 /** Search live originals; no copied index, network or payload logging. */
 final class MemoriaSearch {
-    static final String[] LABELS={"すべて","通知","コピー","メモ","NEXUS","VOICE / INBOX","ROUTINE","CHRONOS"};
+    static final String[] LABELS={"すべて","通知","コピー","メモ","NEXUS","VOICE / INBOX","ROUTINE","CHRONOS","MIMIR"};
     static final int PAGE=60,CHUNK=16384;
     static final class Source {
         final SQLiteOpenHelper db;final String select;
@@ -30,6 +30,7 @@ final class MemoriaSearch {
             case 5:return new Source(InboxStore.get(c),"SELECT CAST(local_id AS TEXT) AS id,saved_at AS stamp,sender||' · '||title AS title,sender||char(10)||title||char(10)||body||char(10)||COALESCE(task_name,'') AS payload,message_id AS ref,sender AS aux FROM messages");
             case 6:return new Source(RoutineStore.get(c),"SELECT id,queued AS stamp,name AS title,name||char(10)||actor||char(10)||prompt||char(10)||COALESCE(answer,'')||char(10)||COALESCE(error,'') AS payload,id AS ref,'' AS aux FROM runs");
             case 7:return new Source(ChronosStore.get(c),"SELECT CAST(time AS TEXT)||':'||kind||':'||pkg AS id,time AS stamp,pkg AS title,pkg AS payload,CAST(kind AS TEXT) AS ref,'' AS aux FROM events");
+            case 8:return new Source(MimirStore.get(c),"SELECT id,updated AS stamp,title,category||char(10)||status||char(10)||author||char(10)||topic||char(10)||content||char(10)||tags||char(10)||sources AS payload,id AS ref,'' AS aux FROM knowledge");
             default:throw new IllegalArgumentException("source");
         }
     }

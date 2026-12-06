@@ -187,3 +187,6 @@ Build: JDK 17, Gradle 8.9, Android SDK 35, `gradle :app:assembleDebug`.
 
 ### v0.30.0 — MEMORIA
 - Local live cross-source search: notifications (non-ongoing), clipboard, notes, NEXUS, INBOX, routine runs, CHRONOS usage events. Literal Unicode NFKC + case + kana normalization, AND, negative terms, quoted phrase, source and period filters, original text detail and source navigation. No copied index, no AI/network search; asynchronous cancellable full scan. Original retention applies, 60 results per page (up to 600 displayed). ATLAS stays separate during experiment; MIMIR not implemented yet.
+
+### v0.31.0 — MIMIR initial knowledge library
+- Manual local knowledge, one-off AI research, opt-in recurring topics, source and run history, JSON template in prompt, bounded validation and quarantine, exact normalized dedup and same-title conflict flag. No automatic verification or overwrite. User-reviewed status is not independent fact verification. Context sharing is optional and restricted to same-topic AI-origin knowledge; manual knowledge never sent automatically. Existing NEXUS/BRIDGE credentials, persisted jobs, 12 runs per rolling 24h, 8 pending, max 20 items, 60 min timeout. MEMORIA searches live knowledge. Further semantic dedup, revision history and independent verification deferred.

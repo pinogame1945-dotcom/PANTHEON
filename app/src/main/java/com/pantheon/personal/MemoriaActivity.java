@@ -116,6 +116,7 @@ public final class MemoriaActivity extends Activity {
             case 5:i=new Intent(this,InboxActivity.class);i.putExtra("message_id",h.ref);i.putExtra("sender",h.aux);break;
             case 6:i=new Intent(this,InboxActivity.class);i.putExtra("routine_run",h.ref);break;
             case 7:i=new Intent(this,ChronosActivity.class);i.putExtra("memoria_day",Instant.ofEpochMilli(h.time).atZone(ZoneId.systemDefault()).toLocalDate().toString());break;
+            case 8:i=new Intent(this,MimirActivity.class);i.putExtra("mimir_id",h.ref);break;
             default:return;
         }
         i.putExtra("dawn",getIntent().getBooleanExtra("dawn",false));startActivity(i);
