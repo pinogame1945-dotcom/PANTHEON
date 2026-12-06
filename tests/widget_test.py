@@ -31,6 +31,12 @@ assert ids == roomy_ids
 def view(tree,id):
     return next(e for e in tree.iter() if e.attrib.get(ns+"id","").endswith("/"+id))
 assert view(roomy,"widget_temp").attrib[ns+"textSize"]=="42sp"
+assert view(roomy,"widget_weather").attrib[ns+"layout_weight"]=="0.42"
+weather_card=view(roomy,"widget_weather")
+assert list(weather_card)[1].attrib[ns+"layout_weight"]=="1"
+weather_group=list(weather_card)[1]
+assert list(weather_group)[0].attrib[ns+"id"]=="@+id/widget_place"
+assert list(weather_group)[1].attrib[ns+"layout_height"]=="wrap_content"
 assert view(roomy,"widget_voice_body").attrib[ns+"maxLines"]=="3"
 provider=(java/"PantheonWidget.java").read_text()
 assert "OPTION_APPWIDGET_MIN_HEIGHT" in provider and "R.layout.pantheon_widget_roomy" in provider
