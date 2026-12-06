@@ -31,3 +31,7 @@ for required in ['FLAG_SECURE','setSaveEnabled(false)','IMPORTANT_FOR_AUTOFILL_N
 assert 'getSharedPreferences(' not in ui
 assert 'getSharedPreferences(' not in client
 print("GATE API static session, scope and consent configuration PASS")
+
+for required in ["inspectError(con)", "getErrorStream()", "out.size()+n>32768", "classifyError(message)", "Cookie件数"]:
+    assert required in client, required
+assert 'step("エラー分類: "+classifyError(message))' in client
