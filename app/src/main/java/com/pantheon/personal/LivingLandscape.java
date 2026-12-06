@@ -67,7 +67,7 @@ final class LivingLandscape extends View {
         this.weather=weather;
         this.top=top;
         this.base=base;
-        disk=new AtomicFile(new File(c.getCacheDir(),"procedural-last-v1.cache"));
+        disk=new AtomicFile(new File(c.getCacheDir(),"procedural-last-v2.cache"));
         LastFrame f=lastFrame;
         if(f!=null&&f.matches(top,base))scene=f.bitmap;
         Random random=new Random(934);
@@ -167,7 +167,8 @@ final class LivingLandscape extends View {
         int bucket=phase==ProceduralWeather.DAY?Math.max(0,Math.min(12,(int)(progress*12))):0;
         int cover=Math.round(cloud*8);
         final int type=kind;
-        String key=w+":"+h+":"+phase+":"+type+":"+bucket+":"+cover+":"+top+":"+base;
+        final int moonBucket=phase==ProceduralWeather.NIGHT?LunarPhase.bucket(System.currentTimeMillis()):0;
+        String key=w+":"+h+":"+phase+":"+type+":"+bucket+":"+cover+":"+moonBucket+":"+top+":"+base;
         if(key.equals(sceneKey)||key.equals(pendingKey)||key.equals(failedKey))return;
         Bitmap cached=CACHE.get(key);
         if(job!=null)job.cancel(true);
@@ -194,7 +195,7 @@ final class LivingLandscape extends View {
                         });
                     }
                 }
-                Bitmap result=new ProceduralWeather(w,h,phase,type,top,base,bucket/12f,cover/8f).render();
+                Bitmap result=new ProceduralWeather(w,h,phase,type,top,base,bucket/12f,cover/8f,moonBucket/(float)LunarPhase.BUCKETS).render();
                 if(Thread.currentThread().isInterrupted())return;
                 CACHE.put(key,result);
                 lastFrame=new LastFrame(top,base,result);
