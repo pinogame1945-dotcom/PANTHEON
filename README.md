@@ -1,6 +1,6 @@
 # PANTHEON
 
-**Current version: v0.35.3** — Android personal dashboard and AI orchestration app.
+**Current version: v0.35.4** — Android personal dashboard and AI orchestration app.
 
 ## Current features
 
@@ -229,3 +229,8 @@ Build: JDK 17, Gradle 8.9, Android SDK 35, `gradle :app:assembleDebug`.
 
 ## v0.35.3 — GATE diagnostics detail
 - Offline preview aggregates CSP directive categories and missing asset types without recording raw URLs, console messages or credentials. Network and authentication restrictions remain unchanged. Device verification pending.
+
+
+## v0.35.4 — GATE offline rendering comparison
+- Separate font CSP counts from other errors. Report bounded, deduplicated JS error categories and local script basenames/line numbers only; no raw messages or network URLs.
+- Add a static HTML mode (JavaScript disabled) to distinguish packaged HTML rendering from JS startup. The switch resets in-memory diagnostic counters. Existing network, native bridge, cookie and storage restrictions remain unchanged. No live data or authentication. Device verification pending.
