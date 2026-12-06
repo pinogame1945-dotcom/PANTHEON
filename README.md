@@ -190,3 +190,9 @@ Build: JDK 17, Gradle 8.9, Android SDK 35, `gradle :app:assembleDebug`.
 
 ### v0.31.0 — MIMIR initial knowledge library
 - Manual local knowledge, one-off AI research, opt-in recurring topics, source and run history, JSON template in prompt, bounded validation and quarantine, exact normalized dedup and same-title conflict flag. No automatic verification or overwrite. User-reviewed status is not independent fact verification. Context sharing is optional and restricted to same-topic AI-origin knowledge; manual knowledge never sent automatically. Existing NEXUS/BRIDGE credentials, persisted jobs, 12 runs per rolling 24h, 8 pending, max 20 items, 60 min timeout. MEMORIA searches live knowledge. Further semantic dedup, revision history and independent verification deferred.
+
+## v0.32.0 — JMA current weather reconciliation
+- Current weather can use recent JMA high-resolution precipitation analysis at the last accurate foreground location; Open-Meteo forecast values and hourly/daily forecasts remain unchanged.
+- Unknown, unsupported, stale and missing tiles fall back to the model. A completely transparent tile without a recognized indexed palette is not evidence of dry weather. Light modeled rain may be suppressed only for a valid dry pixel with adequate cloud/temperature/precipitation inputs. Radar cannot guarantee ground-level rain or determine precipitation phase.
+- Details show the observation time and processed intensity class (mm/h), separately from model precipitation (mm). Widget uses a fresh foreground cache when available; background refresh remains model-only.
+- JMA source: https://www.jma.go.jp/bosai/nowc/ ; public viewer tile format is not a stable contractual API. Regression cases cover indexed tiles, CRC, freshness, weather fusion and fallback. Live tile and real-device behavior require verification.

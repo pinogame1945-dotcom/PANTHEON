@@ -1,0 +1,149 @@
+package com.pantheon.personal;
+
+import java.io.*;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
+import java.util.*;
+import java.util.zip.CRC32;
+import java.util.zip.InflaterInputStream;
+import org.json.*;
+
+/** Local interpretation of JMA public nowcast tiles, not an official weather classification. */
+final class JmaNowcast {
+    private static final String ROOT="https://www.jma.go.jp/bosai/jmatile/data/nowc/";
+    private static final long MAX_AGE=15*60*1000L;
+    private static final int[] RGB={0xffffff,0xffffff,0xf2f2ff,0xa0d2ff,0x218cff,0x0041ff,0xfaf500,0xff9900,0xff2800,0xb40068};
+    static final String KEY="_pantheon_nowcast";
+    private JmaNowcast(){}
+
+    static JSONObject fetch(double lat,double lon) {
+        try {
+            if(!Double.isFinite(lat)||!Double.isFinite(lon)||lat<20||lat>48||lon<118||lon>150)return null;
+            JSONArray times=new JSONArray(new String(get(ROOT+"targetTimes_N1.json"),StandardCharsets.UTF_8));
+            String latest="";
+            for(int i=0;i<times.length();i++){
+                JSONObject t=times.optJSONObject(i);
+                if(t==null)continue;
+                String b=t.optString("basetime"),v=t.optString("validtime");
+                if(b.matches("[0-9]{14}")&&b.equals(v)&&b.compareTo(latest)>0)latest=b;
+            }
+            if(latest.isEmpty())return null;
+            SimpleDateFormat utc=new SimpleDateFormat("yyyyMMddHHmmss",Locale.US);
+            utc.setTimeZone(TimeZone.getTimeZone("UTC"));utc.setLenient(false);
+            long observed=utc.parse(latest).getTime();
+            if(!fresh(observed,System.currentTimeMillis()))return null;
+            double rad=Math.toRadians(lat),world=256.0*1024;
+            int px=(int)Math.floor((lon+180)/360*world);
+            int py=(int)Math.floor((1-Math.log(Math.tan(rad)+1/Math.cos(rad))/Math.PI)/2*world);
+            byte[] png=get(ROOT+latest+"/none/"+latest+"/surf/hrpns/10/"+(px/256)+"/"+(py/256)+".png");
+            int level=decode(png,px%256,py%256);
+            if(level<1)return null;
+            return new JSONObject().put("level",level).put("observed",observed);
+        } catch(Exception ignored){return null;}
+    }
+
+    private static byte[] get(String url)throws IOException {
+        HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
+        try {
+            c.setConnectTimeout(4000);c.setReadTimeout(4000);
+            c.setRequestProperty("User-Agent","PANTHEON-Android/nowcast");
+            if(c.getResponseCode()!=200)throw new IOException("HTTP "+c.getResponseCode());
+            try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
+                byte[] b=new byte[4096];int n;
+                while((n=in.read(b))!=-1){out.write(b,0,n);if(out.size()>512*1024)throw new IOException("oversized");}
+                return out.toByteArray();
+            }
+        } finally {c.disconnect();}
+    }
+
+    // Android Bitmap collapses transparent palette indices 0 (missing) and 1 (dry).
+    // Accept only the known indexed format and palette; any change fails closed.
+    static int decode(byte[] png,int x,int y)throws IOException {
+        if(x<0||x>=256||y<0||y>=256)return -1;
+        DataInputStream in=new DataInputStream(new ByteArrayInputStream(png));
+        if(in.readLong()!=0x89504e470d0a1a0aL)return -1;
+        int depth=0;boolean header=false,ended=false;
+        byte[] palette=null,alpha=null;
+        ByteArrayOutputStream compressed=new ByteArrayOutputStream();
+        while(in.available()>0){
+            int len=in.readInt();
+            if(len<0||len>512*1024||in.available()<len+8)return -1;
+            byte[] type=new byte[4],chunk=new byte[len];in.readFully(type);in.readFully(chunk);
+            CRC32 crc=new CRC32();crc.update(type);crc.update(chunk);
+            if(crc.getValue()!=Integer.toUnsignedLong(in.readInt()))return -1;
+            String name=new String(type,StandardCharsets.US_ASCII);
+            if("IHDR".equals(name)){
+                if(header||len!=13)return -1;
+                DataInputStream h=new DataInputStream(new ByteArrayInputStream(chunk));
+                if(h.readInt()!=256||h.readInt()!=256)return -1;
+                depth=h.readUnsignedByte();
+                if((depth!=4&&depth!=8)||h.readUnsignedByte()!=3||h.readUnsignedByte()!=0||h.readUnsignedByte()!=0||h.readUnsignedByte()!=0)return -1;
+                header=true;
+            }else if("PLTE".equals(name))palette=chunk;
+            else if("tRNS".equals(name))alpha=chunk;
+            else if("IDAT".equals(name)){compressed.write(chunk);if(compressed.size()>512*1024)return -1;}
+            else if("IEND".equals(name)){ended=true;break;}
+        }
+        if(!header||!ended||palette==null||palette.length<30||alpha==null||alpha.length<2||alpha[0]!=0||alpha[1]!=0)return -1;
+        for(int i=0;i<10;i++){
+            int rgb=((palette[3*i]&255)<<16)|((palette[3*i+1]&255)<<8)|(palette[3*i+2]&255);
+            if(rgb!=RGB[i]||(i>=2&&i<alpha.length&&(alpha[i]&255)!=255))return -1;
+        }
+        int stride=256*depth/8;
+        byte[] previous=new byte[stride],row=new byte[stride];
+        int value=-1;
+        try(DataInputStream z=new DataInputStream(new InflaterInputStream(new ByteArrayInputStream(compressed.toByteArray())))){
+            for(int j=0;j<256;j++){
+                int filter=z.readUnsignedByte();if(filter>4)return -1;
+                z.readFully(row);
+                for(int i=0;i<stride;i++){
+                    int a=i==0?0:row[i-1]&255,b=previous[i]&255,c=i==0?0:previous[i-1]&255;
+                    int add=filter==1?a:filter==2?b:filter==3?(a+b)/2:filter==4?paeth(a,b,c):0;
+                    row[i]=(byte)((row[i]&255)+add);
+                }
+                if(j==y)value=depth==8?row[x]&255:((row[x/2]&255)>>(x%2==0?4:0))&15;
+                byte[] swap=previous;previous=row;row=swap;
+            }
+            if(z.read()!=-1)return -1;
+        }
+        return value>=0&&value<10?value:-1;
+    }
+    private static int paeth(int a,int b,int c){
+        int p=a+b-c,pa=Math.abs(p-a),pb=Math.abs(p-b),pc=Math.abs(p-c);
+        return pa<=pb&&pa<=pc?a:pb<=pc?b:c;
+    }
+    static boolean fresh(long observed,long now){return observed>0&&observed<=now&&now-observed<=MAX_AGE;}
+    static int level(JSONObject forecast,long now){
+        JSONObject obs=forecast==null?null:forecast.optJSONObject(KEY);
+        if(obs==null||!fresh(obs.optLong("observed",0),now))return -1;
+        int l=obs.optInt("level",-1);return l>=1&&l<=9?l:-1;
+    }
+    static int displayCode(JSONObject forecast,long now){
+        JSONObject cur=forecast==null?null:forecast.optJSONObject("current");
+        if(cur==null)return -1;
+        int model=cur.optInt("weather_code",-1),l=level(forecast,now);
+        if(l<1)return model;
+        return reconcile(model,l,cur.optDouble("temperature_2m",Double.NaN),
+            cur.optDouble("cloud_cover",Double.NaN),cur.optDouble("precipitation",Double.NaN));
+    }
+    static int reconcile(int model,int level,double temp,double cloud,double precipitation){
+        boolean dry=model>=0&&model<=3||model==45||model==48;
+        boolean liquid=model==51||model==53||model==55||model==61||model==63||model==65||model==80||model==81||model==82;
+        if(level>=2&&level<=9&&(liquid||dry&&Double.isFinite(temp)&&temp>2))
+            return level<=3?61:level==4?63:65;
+        // No detectable precipitation is not proof of dry ground: suppress only light modeled rain.
+        boolean weak=model==51||model==53||model==55||model==61||model==80;
+        if(level==1&&weak&&Double.isFinite(temp)&&temp>2&&Double.isFinite(precipitation)&&precipitation>=0&&precipitation<=0.25
+                &&Double.isFinite(cloud)&&cloud>=0&&cloud<=100)
+            return cloud<=10?0:cloud<=30?1:cloud<=70?2:3;
+        return model;
+    }
+    static String summary(JSONObject forecast,long now){
+        int l=level(forecast,now);if(l<1)return "降水実況：未取得・欠測・期限切れ";
+        long at=forecast.optJSONObject(KEY).optLong("observed");
+        SimpleDateFormat fmt=new SimpleDateFormat("HH:mm",Locale.JAPAN);fmt.setTimeZone(TimeZone.getTimeZone("Asia/Tokyo"));
+        String[] ranges={"","検出なし","0.25〜1","1〜5","5〜10","10〜20","20〜30","30〜50","50〜80","80以上"};
+        return "気象庁 "+fmt.format(new Date(at))+"実況："+ranges[l]+(l==1?"":" mm/h")+"（PANTHEONによる判定）";
+    }
+}

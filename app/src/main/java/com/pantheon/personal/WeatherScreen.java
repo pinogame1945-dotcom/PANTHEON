@@ -129,7 +129,7 @@ final class WeatherScreen {
     }
     private void updateWeatherContent() {
         if(weatherHeroHost==null||weatherForecastHost==null||weatherDetailHost==null)return;
-        String stamp=weather.place+"|"+weather.updated+"|"+weather.timeLabel()+"|"+weather.warnings.summary()+"|"+weather.warnings.complete+"|"+weather.warnings.active.toString()+"|"+weather.busy+"|"+weather.radarUrl()+"|"+System.identityHashCode(weather.data)+"|"+System.identityHashCode(weather.air);
+        String stamp=weather.place+"|"+weather.updated+"|"+weather.timeLabel()+"|"+weather.warnings.summary()+"|"+weather.warnings.complete+"|"+weather.warnings.active.toString()+"|"+weather.busy+"|"+weather.radarUrl()+"|"+weather.nowcastSummary()+"|"+System.identityHashCode(weather.data)+"|"+System.identityHashCode(weather.air);
         if(stamp.equals(weatherSnapshot))return;
         weatherSnapshot=stamp;
         activity.getWindow().setStatusBarColor(weatherTop());
@@ -462,6 +462,8 @@ final class WeatherScreen {
     private void detailWeather() {
         LinearLayout c=card(body);
         heading(c,"詳細情報","現在の予測値");
+        add(c,txt(weather.nowcastSummary(),12,muted,false),-2);
+        space(c,8);
         LinearLayout r=row();
         stat(r,Weather.fmt(weather.current("relative_humidity_2m"),"%"),"湿度");
         stat(r,Weather.decimal(weather.current("wind_speed_10m"),"m/s"),"風速");

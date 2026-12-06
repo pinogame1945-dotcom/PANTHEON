@@ -1,0 +1,58 @@
+package com.pantheon.personal;
+
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.util.zip.*;
+
+/** Pure Java regression cases. Compile with Android SDK android.jar on classpath. */
+public final class JmaNowcastTest {
+    static void check(boolean ok){if(!ok)throw new AssertionError();}
+    static void chunk(DataOutputStream out,String name,byte[] data)throws IOException{
+        byte[] type=name.getBytes(StandardCharsets.US_ASCII);
+        CRC32 crc=new CRC32();crc.update(type);crc.update(data);
+        out.writeInt(data.length);out.write(type);out.write(data);out.writeInt((int)crc.getValue());
+    }
+    static byte[] tile()throws IOException{
+        ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+        DataOutputStream out=new DataOutputStream(bytes);
+        out.writeLong(0x89504e470d0a1a0aL);
+        ByteArrayOutputStream h=new ByteArrayOutputStream();
+        DataOutputStream header=new DataOutputStream(h);
+        header.writeInt(256);header.writeInt(256);header.write(new byte[]{4,3,0,0,0});
+        chunk(out,"IHDR",h.toByteArray());
+        int[] colors={0xffffff,0xffffff,0xf2f2ff,0xa0d2ff,0x218cff,0x0041ff,0xfaf500,0xff9900,0xff2800,0xb40068};
+        ByteArrayOutputStream palette=new ByteArrayOutputStream();
+        for(int c:colors){palette.write(c>>16);palette.write(c>>8);palette.write(c);}
+        chunk(out,"PLTE",palette.toByteArray());chunk(out,"tRNS",new byte[]{0,0});
+        ByteArrayOutputStream compressed=new ByteArrayOutputStream();
+        try(DeflaterOutputStream z=new DeflaterOutputStream(compressed)){
+            for(int y=0;y<256;y++){
+                byte[] row=new byte[129];
+                row[1]=0x01;row[2]=0x29;z.write(row);
+            }
+        }
+        chunk(out,"IDAT",compressed.toByteArray());chunk(out,"IEND",new byte[0]);
+        return bytes.toByteArray();
+    }
+    public static void main(String[] args)throws Exception{
+        byte[] tile=tile();
+        check(JmaNowcast.decode(tile,0,255)==0);
+        check(JmaNowcast.decode(tile,1,255)==1);
+        check(JmaNowcast.decode(tile,2,0)==2);
+        check(JmaNowcast.decode(tile,3,0)==9);
+        tile[tile.length-1]^=1;
+        check(JmaNowcast.decode(tile,1,0)==-1);
+        check(JmaNowcast.reconcile(51,1,12,93,0.1)==3);
+        check(JmaNowcast.reconcile(51,0,12,93,0.1)==51);
+        check(JmaNowcast.reconcile(51,1,12,Double.NaN,0.1)==51);
+        check(JmaNowcast.reconcile(61,1,12,93,1)==61);
+        check(JmaNowcast.reconcile(3,5,12,93,0)==65);
+        check(JmaNowcast.reconcile(71,5,0,93,0)==71);
+        check(JmaNowcast.reconcile(95,1,12,93,0)==95);
+        check(JmaNowcast.reconcile(3,5,0,93,0)==3);
+        check(JmaNowcast.fresh(1000,901000));
+        check(!JmaNowcast.fresh(1000,901001));
+        check(!JmaNowcast.fresh(2000,1000));
+        System.out.println("JmaNowcast regression cases passed");
+    }
+}
