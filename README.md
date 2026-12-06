@@ -1,6 +1,6 @@
 # PANTHEON
 
-**Current version: v0.35.0** — Android personal dashboard and AI orchestration app.
+**Current version: v0.35.1** — Android personal dashboard and AI orchestration app.
 
 ## Current features
 
@@ -213,3 +213,9 @@ Build: JDK 17, Gradle 8.9, Android SDK 35, `gradle :app:assembleDebug`.
 - Independent FIT PLACE module in Home and Modules, with an official member-site WebView (https://mypage.fitplace.jp/). First login is performed on the official page; standard WebView cookies and DOM storage remain local and are not cleared on exit. Session lifetime and QR availability are determined by the provider.
 - HTTPS exact-host main-frame navigation, mixed content and third-party cookies disabled, normal certificate verification, no JavaScript bridge or credential/QR extraction. External redirects are blocked; the menu provides a browser fallback. Screen capture is blocked on the GATE page. No new permissions, data transmission to AI, or background polling.
 - Device test: open GATE, log in, locate the official member QR, exit/reopen and force-stop/relaunch to check session retention; verify entry/exit at the gym. QR-only UI and migration to GORILLA are deferred. WebView compatibility and login persistence are unverified.
+
+
+## v0.35.1 — GATE offline UI experiment
+- Add a separate GATE tab which reads the installed FIT PLACE base APK's assets/public entries directly; no third-party assets bundled or uploaded. Android 9+ and installed FIT PLACE required. Home, login-layout and store-layout entry points use a synthetic origin; no Capacitor bridge or real authentication.
+- Separate WebView process and data-directory suffix; cookies, DOM storage, network loads, service-worker network loads, external navigation, autofill and native access disabled. CSP restricts resources to the local origin and blocks remote connections and forms. Never enter credentials in the preview. No real congestion data. The existing member QR tab remains unchanged except tab navigation.
+- Installed APK readability, interception under blocked-network mode and Nuxt rendering without native plugins require device testing; blank or partial screens are possible.
