@@ -16,6 +16,7 @@ public final class GateCongestionService extends AccessibilityService {
     static final String PREF="gate_congestion";
     static final long ARM_MS=120_000L;
     static volatile boolean connected, buttonAvailable;
+    static volatile long armedAt=-1;
     private AccessibilityButtonController controller;
     private final AccessibilityButtonController.AccessibilityButtonCallback callback=
         new AccessibilityButtonController.AccessibilityButtonCallback(){
@@ -37,7 +38,7 @@ public final class GateCongestionService extends AccessibilityService {
     private void detach(){
         if(controller!=null){controller.unregisterAccessibilityButtonCallback(callback);controller=null;}
         connected=false;buttonAvailable=false;
-        prefs(this).edit().remove("armed").apply();
+        armedAt=-1;
     }
     private void result(String status){
         prefs(this).edit().putString("last_status",status).apply();
@@ -45,12 +46,12 @@ public final class GateCongestionService extends AccessibilityService {
     }
     private void capture(){
         SharedPreferences p=prefs(this);
-        long start=p.getLong("armed",-1), now=SystemClock.elapsedRealtime();
-        if(start<0||now<start||now-start>ARM_MS){p.edit().remove("armed").apply();result("GATEで取得準備を押してください");return;}
+        long start=armedAt, now=SystemClock.elapsedRealtime();
+        if(start<0||now<start||now-start>ARM_MS){armedAt=-1;result("GATEで取得準備を押してください");return;}
         AccessibilityNodeInfo root=getRootInActiveWindow();
         if(root==null){result("公式アプリの画面を取得できません");return;}
         if(!TARGET.contentEquals(root.getPackageName()==null?"":root.getPackageName())){root.recycle();result("FIT PLACEの混雑画面を開いてください");return;}
-        p.edit().remove("armed").apply();
+        armedAt=-1;
         ArrayList<String> visible=new ArrayList<>();
         ArrayDeque<AccessibilityNodeInfo> queue=new ArrayDeque<>();
         queue.add(root);
