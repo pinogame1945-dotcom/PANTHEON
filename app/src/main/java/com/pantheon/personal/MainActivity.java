@@ -144,7 +144,7 @@ public class MainActivity extends Activity {
                 add(routine,item,-2);item.setOnClickListener(v->openInbox("routine",null,run));
             }
             space(routine,10);TextView all=txt("定期タスクを開く  ›",13,white,true);add(routine,all,-2);all.setOnClickListener(v->openInbox("routine",null,null));
-        }catch(RuntimeException e){aiSignature="";aiHost.removeAllViews();add(aiHost,txt("AI DASHBOARD · データを読み込めません",14,muted,false),-2);}
+        }catch(RuntimeException e){Diagnostics.record(this,"dashboard_read",e);aiSignature="";aiHost.removeAllViews();add(aiHost,txt("AI DASHBOARD · データを読み込めません",14,muted,false),-2);}
     }
     private void nexusModule(LinearLayout parent){
         LinearLayout c=card(parent),r=row();TextView icon=txt("AI",19,0xffa2d5ff,true);icon.setGravity(Gravity.CENTER);icon.setBackground(rounded(0x18ffffff,16));r.addView(icon,new LinearLayout.LayoutParams(dp(48),dp(48)));

@@ -64,8 +64,8 @@ public final class InboxActivity extends Activity {
     }
     @Override protected void onSaveInstanceState(Bundle out){super.onSaveInstanceState(out);out.putString("category",category);}
     private void headerMenu(View anchor){
-        if("routine".equals(category))ui.menu(anchor,new String[]{"定期タスクを追加","受信更新"},new Runnable[]{routinePanel::create,()->schedule(InboxJob.MANUAL)});
-        else ui.menu(anchor,new String[]{"今すぐ受信","受信設定・試験"},new Runnable[]{()->schedule(InboxJob.MANUAL),()->{showVoiceControls=!showVoiceControls;render();}});
+        if("routine".equals(category))ui.menu(anchor,new String[]{"定期タスクを追加","受信更新","診断情報"},new Runnable[]{routinePanel::create,()->schedule(InboxJob.MANUAL),()->Diagnostics.show(this)});
+        else ui.menu(anchor,new String[]{"今すぐ受信","受信設定・試験","診断情報"},new Runnable[]{()->schedule(InboxJob.MANUAL),()->{showVoiceControls=!showVoiceControls;render();},()->Diagnostics.show(this)});
     }
     private void select(String value){if(category.equals(value))return;category=value;limit=100;signature="";render();scroll.scrollTo(0,0);}
     @Override protected void onResume(){super.onResume();main.removeCallbacks(tick);main.post(tick);}

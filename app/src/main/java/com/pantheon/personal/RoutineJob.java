@@ -21,7 +21,7 @@ public final class RoutineJob extends JobService {
             JobScheduler s=scheduler(c);
             if(s.getPendingJob(WATCH)==null&&s.schedule(builder(c,WATCH).setPeriodic(15*60*1000L).build())!=JobScheduler.RESULT_SUCCESS)return false;
             return s.getPendingJob(KICK)!=null||s.schedule(builder(c,KICK).setMinimumLatency(0).build())==JobScheduler.RESULT_SUCCESS;
-        }catch(RuntimeException e){return false;}
+        }catch(RuntimeException e){Diagnostics.record(c,"routine_schedule",e);return false;}
     }
     private void plan(){
         try{
@@ -29,13 +29,13 @@ public final class RoutineJob extends JobService {
             if(next==Long.MAX_VALUE){if(!running.containsKey(WAKE))s.cancel(WAKE);if(!running.containsKey(WATCH))s.cancel(WATCH);return;}
             if(s.getPendingJob(WATCH)==null)s.schedule(builder(this,WATCH).setPeriodic(15*60*1000L).build());
             if(!running.containsKey(WAKE))s.schedule(builder(this,WAKE).setMinimumLatency(Math.max(1000L,next-System.currentTimeMillis())).build());
-        }catch(RuntimeException ignored){}
+        }catch(RuntimeException error){Diagnostics.record(this,"routine_plan",error);}
     }
     @Override public boolean onStartJob(JobParameters p){
         Execution e=new Execution(p);running.put(p.getJobId(),e);
         e.thread=new Thread(()->{
             boolean retry=false;
-            try{synchronized(LOCK){if(!e.stopped)work(e);}}catch(Exception ex){retry=true;}
+            try{synchronized(LOCK){if(!e.stopped)work(e);}}catch(Exception ex){Diagnostics.record(this,"routine_worker",ex);retry=true;}
             final boolean again=retry;
             main.post(()->{if(running.get(p.getJobId())==e&&!e.stopped){running.remove(p.getJobId());jobFinished(p,again);if(!again)plan();}});
         },"routine-"+p.getJobId());e.thread.start();return true;
@@ -67,6 +67,7 @@ public final class RoutineJob extends JobService {
         }catch(Exception ex){
             if(e.stopped)return;
             boolean permanent=ex instanceof IllegalStateException||ex instanceof IllegalArgumentException||(ex instanceof NexusClient.ApiException&&((NexusClient.ApiException)ex).http>=400&&((NexusClient.ApiException)ex).http<500&&((NexusClient.ApiException)ex).http!=408&&((NexusClient.ApiException)ex).http!=429);
+            Diagnostics.record(this,"routine_execution",ex);
             String error=NexusClient.errorMessage(ex);
             if(permanent)store.finish(r.id,job,null,error);else store.retry(r.id,error,System.currentTimeMillis()+60000L);
         }
@@ -81,6 +82,6 @@ public final class RoutineJob extends JobService {
             String body=r.answer==null?r.error:r.answer;if(body==null)body="";if(body.length()>2000)body=body.substring(0,2000);
             nm.notify("routine:"+r.id,1,new Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(InboxClient.sender(r.actor)+" · "+r.name+("failed".equals(r.status)?" · 失敗":"")).setContentText(body).setStyle(new Notification.BigTextStyle().bigText(body)).setContentIntent(open).setOnlyAlertOnce(true).setAutoCancel(true).setVisibility(Notification.VISIBILITY_PRIVATE).build());
             store.notified(r.id);
-        }catch(RuntimeException ignored){}
+        }catch(RuntimeException error){Diagnostics.record(this,"routine_notify",error);}
     }
 }

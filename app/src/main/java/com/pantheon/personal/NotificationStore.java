@@ -10,13 +10,29 @@ final class NotificationStore extends SQLiteOpenHelper {
     private static NotificationStore instance;
     static final AtomicLong revision=new AtomicLong();
     static synchronized NotificationStore get(Context c){if(instance==null)instance=new NotificationStore(c.getApplicationContext());return instance;}
-    private NotificationStore(Context c){super(c,"notification_history.db",null,3);}
+    private final Context context;
+    private NotificationStore(Context c){super(c,"notification_history.db",null,3);context=c;}
+    private SharedPreferences settings(){return context.getSharedPreferences("notification_retention",Context.MODE_PRIVATE);}
+    synchronized int retentionDays(){return settings().getInt("days",0);}
+    synchronized void setRetention(int days){
+        if(!NotificationRetention.valid(days))throw new IllegalArgumentException("retention");
+        if(!settings().edit().putInt("days",days).remove("last_prune").commit())throw new IllegalStateException("retention save failed");
+        prune(true);
+    }
+    synchronized int prune(boolean force){
+        int days=retentionDays();if(days==0)return 0;
+        long now=System.currentTimeMillis(),last=settings().getLong("last_prune",0);
+        if(!force&&last<=now&&now-last<3600000L)return 0;
+        int removed=getWritableDatabase().delete("notices","posted<?",new String[]{Long.toString(NotificationRetention.cutoff(days,now))});
+        settings().edit().putLong("last_prune",now).apply();
+        if(removed>0)revision.incrementAndGet();return removed;
+    }
     @Override public void onCreate(SQLiteDatabase db){
         db.execSQL("CREATE TABLE notices (_id INTEGER PRIMARY KEY, fingerprint TEXT NOT NULL UNIQUE, nkey TEXT NOT NULL, pkg TEXT NOT NULL, app TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, posted INTEGER NOT NULL, unread INTEGER NOT NULL DEFAULT 1, details TEXT NOT NULL DEFAULT '', source_posted INTEGER NOT NULL DEFAULT 0, ongoing_hidden INTEGER NOT NULL DEFAULT 0)");
         db.execSQL("CREATE INDEX notices_pkg_time ON notices(pkg,posted DESC)");
         db.execSQL("CREATE INDEX notices_time ON notices(posted DESC)");
     }
-    @Override public void onUpgrade(SQLiteDatabase db,int a,int b){if(a<2){db.execSQL("ALTER TABLE notices ADD COLUMN details TEXT NOT NULL DEFAULT ''");db.execSQL("ALTER TABLE notices ADD COLUMN source_posted INTEGER NOT NULL DEFAULT 0");db.execSQL("UPDATE notices SET source_posted=posted");}if(a<3){db.execSQL("ALTER TABLE notices ADD COLUMN ongoing_hidden INTEGER NOT NULL DEFAULT 0");try(Cursor c=db.rawQuery("SELECT _id,details FROM notices WHERE details<>\'\'",null)){while(c.moveToNext()){try{int flags=new org.json.JSONObject(c.getString(1)).optInt("flags");if((flags&(android.app.Notification.FLAG_ONGOING_EVENT|android.app.Notification.FLAG_FOREGROUND_SERVICE))!=0){ContentValues v=new ContentValues();v.put("ongoing_hidden",1);db.update("notices",v,"_id=?",new String[]{String.valueOf(c.getLong(0))});}}catch(org.json.JSONException ignored){}}}}}
+    @Override public void onUpgrade(SQLiteDatabase db,int a,int b){if(a<2){db.execSQL("ALTER TABLE notices ADD COLUMN details TEXT NOT NULL DEFAULT ''");db.execSQL("ALTER TABLE notices ADD COLUMN source_posted INTEGER NOT NULL DEFAULT 0");db.execSQL("UPDATE notices SET source_posted=posted");}if(a<3){db.execSQL("ALTER TABLE notices ADD COLUMN ongoing_hidden INTEGER NOT NULL DEFAULT 0");try(Cursor c=db.rawQuery("SELECT _id,details FROM notices WHERE details<>\'\'",null)){while(c.moveToNext()){try{int flags=new org.json.JSONObject(c.getString(1)).optInt("flags");if((flags&(android.app.Notification.FLAG_ONGOING_EVENT|android.app.Notification.FLAG_FOREGROUND_SERVICE))!=0){ContentValues v=new ContentValues();v.put("ongoing_hidden",1);db.update("notices",v,"_id=?",new String[]{String.valueOf(c.getLong(0))});}}catch(org.json.JSONException error){Diagnostics.record(context,"notification_migration",error);}}}}}
     static final class Entry{
         long id,time,sourceTime;String key,pkg,app,title,body,details="";boolean unread;
         Entry(Cursor c){id=c.getLong(0);key=c.getString(1);pkg=c.getString(2);app=c.getString(3);title=c.getString(4);body=c.getString(5);time=c.getLong(6);unread=c.getInt(7)!=0;sourceTime=c.getLong(8);if(c.getColumnCount()>9)details=c.getString(9);}
@@ -27,6 +43,8 @@ final class NotificationStore extends SQLiteOpenHelper {
         Group(Cursor c){pkg=c.getString(0);app=c.getString(1);total=c.getInt(2);unread=c.getInt(3);latest=c.getLong(4);}
     }
     synchronized void save(String fingerprint,String key,String pkg,String app,String title,String body,long time,long sourceTime,String details,boolean unread){
+        prune(false);
+        if(!NotificationRetention.keep(retentionDays(),System.currentTimeMillis(),time))return;
         ContentValues v=new ContentValues();v.put("fingerprint",fingerprint);v.put("nkey",key);v.put("pkg",pkg);v.put("app",app);v.put("title",title);v.put("body",body);v.put("posted",time);v.put("source_posted",sourceTime);v.put("details",details);v.put("unread",unread?1:0);
         SQLiteDatabase db=getWritableDatabase();if(db.insertWithOnConflict("notices",null,v,SQLiteDatabase.CONFLICT_IGNORE)!=-1)revision.incrementAndGet();else{ContentValues patch=new ContentValues();patch.put("details",details);if(db.update("notices",patch,"fingerprint=? AND details=''",new String[]{fingerprint})>0)revision.incrementAndGet();}
     }

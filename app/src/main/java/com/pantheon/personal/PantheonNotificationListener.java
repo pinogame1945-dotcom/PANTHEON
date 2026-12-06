@@ -33,7 +33,7 @@ public final class PantheonNotificationListener extends NotificationListenerServ
         String enabled=Settings.Secure.getString(c.getContentResolver(),"enabled_notification_listeners");
         if(enabled!=null)for(String s:enabled.split(":"))if(name.equals(ComponentName.unflattenFromString(s)))return true;return false;
     }
-    @Override public void onListenerConnected(){super.onListenerConnected();current=this;clearOngoing();try{StatusBarNotification[] active=getActiveNotifications();if(active!=null)for(StatusBarNotification n:active)record(n);}catch(RuntimeException ignored){}}
+    @Override public void onListenerConnected(){super.onListenerConnected();current=this;clearOngoing();io.execute(()->{try{NotificationStore.get(this).prune(false);}catch(RuntimeException error){Diagnostics.record(this,"notification_retention",error);}});try{StatusBarNotification[] active=getActiveNotifications();if(active!=null)for(StatusBarNotification n:active)record(n);}catch(RuntimeException error){Diagnostics.record(this,"notification_connect",error);}}
     @Override public void onListenerDisconnected(){if(current==this){current=null;clearOngoing();}super.onListenerDisconnected();}
     @Override public void onDestroy(){if(current==this){current=null;clearOngoing();}super.onDestroy();}
     @Override public void onNotificationPosted(StatusBarNotification sbn){record(sbn);}
@@ -80,7 +80,7 @@ public final class PantheonNotificationListener extends NotificationListenerServ
             String title=first(text(x,Notification.EXTRA_TITLE_BIG),text(x,Notification.EXTRA_TITLE)),conversation=text(x,Notification.EXTRA_CONVERSATION_TITLE),body=body(x),details=metadata(sbn,n,x);
             ArrayList<Msg> msgs=new ArrayList<>();messages(x,Notification.EXTRA_MESSAGES,false,msgs);messages(x,Notification.EXTRA_HISTORIC_MESSAGES,true,msgs);
             if(sbn.isOngoing()||(n.flags&Notification.FLAG_FOREGROUND_SERVICE)!=0){
-                putOngoing(new NotificationStore.Entry(key,pkg,appName(pkg),first(title,conversation),body,time,details));final String legacyTitle=first(text(x,Notification.EXTRA_TITLE),text(x,Notification.EXTRA_TITLE_BIG));io.execute(()->{try{NotificationStore.get(this).hideLegacyOngoing(key,legacyTitle);}catch(RuntimeException ignored){}});return;
+                putOngoing(new NotificationStore.Entry(key,pkg,appName(pkg),first(title,conversation),body,time,details));final String legacyTitle=first(text(x,Notification.EXTRA_TITLE),text(x,Notification.EXTRA_TITLE_BIG));io.execute(()->{try{NotificationStore.get(this).hideLegacyOngoing(key,legacyTitle);}catch(RuntimeException error){Diagnostics.record(this,"notification_ongoing",error);}});return;
             }
             removeOngoing(key);
             // Group summaries usually repeat their child notifications; do not count them again.
@@ -103,11 +103,11 @@ public final class PantheonNotificationListener extends NotificationListenerServ
                     String fp=hash(key+"\n"+time+"\n"+t+"\n"+b);
                     store.save(fp,key,pkg,app,t,b,time,time,d,true);
                 }
-            }catch(Exception ignored){}});
-        }catch(RuntimeException ignored){}
+            }catch(Exception error){Diagnostics.record(this,"notification_save",error);}});
+        }catch(RuntimeException error){Diagnostics.record(this,"notification_record",error);}
     }
     static boolean dismiss(String key,long time){
         PantheonNotificationListener s=current;if(s==null)return false;
-        try{StatusBarNotification[] list=s.getActiveNotifications(new String[]{key});if(list!=null)for(StatusBarNotification n:list)if(key.equals(n.getKey())&&n.getPostTime()==time&&n.isClearable()){s.cancelNotification(key);return true;}}catch(RuntimeException ignored){}return false;
+        try{StatusBarNotification[] list=s.getActiveNotifications(new String[]{key});if(list!=null)for(StatusBarNotification n:list)if(key.equals(n.getKey())&&n.getPostTime()==time&&n.isClearable()){s.cancelNotification(key);return true;}}catch(RuntimeException error){Diagnostics.record(s,"notification_dismiss",error);}return false;
     }
 }

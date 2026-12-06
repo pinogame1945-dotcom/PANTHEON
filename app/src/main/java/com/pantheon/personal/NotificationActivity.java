@@ -55,7 +55,7 @@ public final class NotificationActivity extends Activity {
     private void feedback(String s){PantheonFeedback.show(getWindow(),s,white,base==0xff343054?0xff50436d:0xff253e6d);}
     @Override public void onCreate(Bundle b){super.onCreate(b);if(getIntent().getBooleanExtra("dawn",false)){base=0xff343054;top=0xff7b80c8;}store=NotificationStore.get(this);if(b!=null){pkg=b.getString("pkg");appName=b.getString("app","");query=b.getString("query","");chronological=b.getBoolean("chrono");unreadOnly=b.getBoolean("unread");ongoingMode=b.getBoolean("ongoing");}build();}
     @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putString("pkg",pkg);b.putString("app",appName);b.putString("query",query);b.putBoolean("chrono",chronological);b.putBoolean("unread",unreadOnly);b.putBoolean("ongoing",ongoingMode);}
-    @Override protected void onResume(){super.onResume();reload();main.removeCallbacks(tick);main.postDelayed(tick,1500);}
+    @Override protected void onResume(){super.onResume();try{store.prune(false);}catch(RuntimeException error){Diagnostics.record(this,"notification_retention",error);}reload();main.removeCallbacks(tick);main.postDelayed(tick,1500);}
     @Override protected void onPause(){main.removeCallbacks(tick);super.onPause();}
     @Override protected void onDestroy(){main.removeCallbacks(tick);if(popup!=null)popup.dismiss();super.onDestroy();}
     @Override public void onBackPressed(){if(ongoingMode){ongoingMode=false;updateHeader();reload();list.setSelection(0);}else if(pkg!=null){pkg=null;appName="";limit=100;updateHeader();reload();list.setSelection(0);}else super.onBackPressed();}
@@ -107,7 +107,27 @@ public final class NotificationActivity extends Activity {
         press(c,0x25000000,24,()->detail(e));return p;
     }
     private void menu(View anchor,String[] names,String[] icons,java.util.function.IntConsumer action){if(popup!=null)popup.dismiss();popup=PantheonMenu.show(anchor,base==0xff343054?0xff50436d:0xff253e6d,white,names,icons,action);popup.setOnDismissListener(()->popup=null);}
-    private void mainMenu(View a){if(ongoingMode){menu(a,new String[]{"通知アクセス設定"},new String[]{"external"},i->settings());return;}menu(a,new String[]{"常駐通知",unreadOnly?"すべて表示":"未確認のみ表示","すべて確認済みにする","通知アクセス設定"},new String[]{"info","info","check","external"},i->{if(i==0){ongoingMode=true;updateHeader();reload();list.setSelection(0);}else if(i==1){unreadOnly=!unreadOnly;reload();}else if(i==2){store.markAll(pkg);reload();}else settings();});}
+    private void mainMenu(View a){
+        if(ongoingMode){menu(a,new String[]{"通知アクセス設定","診断情報"},new String[]{"external","info"},j->{if(j==0)settings();else Diagnostics.show(this);});return;}
+        menu(a,new String[]{"常駐通知",unreadOnly?"すべて表示":"未確認のみ表示","すべて確認済みにする","通知アクセス設定","履歴の保存期間","診断情報"},new String[]{"info","info","check","external","edit","info"},j->{
+            if(j==0){ongoingMode=true;updateHeader();reload();list.setSelection(0);}
+            else if(j==1){unreadOnly=!unreadOnly;reload();}
+            else if(j==2){store.markAll(pkg);reload();}
+            else if(j==3)settings();
+            else if(j==4)retentionSettings();
+            else Diagnostics.show(this);
+        });
+    }
+    private void retentionSettings(){
+        int[] values={0,7,30,90,365};
+        String[] labels={"無期限（現在の履歴を保持）","7日","30日","90日","365日"};
+        int selected=0;for(int j=0;j<values.length;j++)if(values[j]==store.retentionDays())selected=j;
+        PantheonDialog.choose(this,"通知履歴の保存期間",labels,selected,index->{
+            Runnable save=()->{try{store.setRetention(values[index]);reload();feedback("保存期間を設定しました");}catch(RuntimeException e){Diagnostics.record(this,"notification_retention",e);feedback("保存期間の設定・整理に失敗しました");}};
+            if(values[index]==0)save.run();
+            else PantheonDialog.confirm(this,"保存期間を変更","指定期間より古い通知履歴を削除します。削除した履歴は復元できません。","取消","変更",save);
+        });
+    }
     private void entryMenu(View a,NotificationStore.Entry e){if(e.id<0){menu(a,new String[]{"全文を表示","アプリを開く"},new String[]{"info","external"},i->{if(i==0)detail(e);else openApp(e.pkg);});return;}menu(a,new String[]{e.unread?"確認済みにする":"未確認に戻す","アプリを開く","通知バーから消去","履歴を削除"},new String[]{"check","external","trash","trash"},i->{switch(i){case 0:store.mark(e.id,!e.unread);reload();break;case 1:openApp(e.pkg);break;case 2:feedback(PantheonNotificationListener.dismiss(e.key,e.sourceTime)?"消去を要求しました":"現在の通知バーにはないか、消去できません");break;case 3:PantheonDialog.confirm(this,"履歴を削除","通知バーの通知は消しません。","取消","削除",()->{store.delete(e.id);reload();});break;}});}
     private void openApp(String pkg){try{Intent i=getPackageManager().getLaunchIntentForPackage(pkg);if(i!=null){startActivity(i);return;}}catch(RuntimeException ignored){}feedback("アプリを開けませんでした");}
     private void detail(NotificationStore.Entry e){
