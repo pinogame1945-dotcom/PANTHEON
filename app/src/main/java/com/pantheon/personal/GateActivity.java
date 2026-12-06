@@ -26,7 +26,10 @@ public final class GateActivity extends Activity {
     private WebView web;
     private TextView status;
     private ProgressBar progress;
-    private boolean failed;
+    private boolean failed, focused;
+    private LinearLayout tabs;
+    private android.widget.Button focus;
+    private float normalBrightness;
 
     static boolean allowed(Uri uri) {
         return uri != null && "https".equalsIgnoreCase(uri.getScheme())
@@ -43,25 +46,21 @@ public final class GateActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(color);
-        root.addView(PantheonHeader.create(this, "GATE · 実験", 0xfff7f8ff,
+        root.addView(PantheonHeader.create(this, "GATE · 会員証", 0xfff7f8ff,
                 this::finish, "⋮", this::menu), new LinearLayout.LayoutParams(-1, dp(56)));
-        LinearLayout tabs = new LinearLayout(this);
+        tabs = new LinearLayout(this);
         android.widget.Button member = new android.widget.Button(this);
         member.setText("入退館"); member.setEnabled(false);
-        android.widget.Button preview = new android.widget.Button(this);
-        preview.setText("公式UI実験");
-        preview.setOnClickListener(v -> startActivity(new Intent(this, GatePreviewActivity.class)));
-        tabs.addView(member, new LinearLayout.LayoutParams(0, dp(48), 1));
-        tabs.addView(preview, new LinearLayout.LayoutParams(0, dp(48), 1));
-        android.widget.Button congestion = new android.widget.Button(this);
-        congestion.setText("混雑取得");
-        congestion.setOnClickListener(v -> startActivity(new Intent(this, GateCongestionActivity.class)));
-        tabs.addView(congestion, new LinearLayout.LayoutParams(0, dp(48), 1));
-        root.addView(tabs);
         android.widget.Button api = new android.widget.Button(this);
-        api.setText("API接続実験");
+        api.setText("混雑状況");
         api.setOnClickListener(v -> startActivity(new Intent(this, GateApiActivity.class)));
-        root.addView(api, new LinearLayout.LayoutParams(-1, dp(44)));
+        tabs.addView(member, new LinearLayout.LayoutParams(0, dp(48), 1));
+        tabs.addView(api, new LinearLayout.LayoutParams(0, dp(48), 1));
+        root.addView(tabs);
+        focus = new android.widget.Button(this);
+        focus.setText("会員証に集中表示");
+        focus.setOnClickListener(v -> setFocused(!focused));
+        root.addView(focus, new LinearLayout.LayoutParams(-1, dp(44)));
         status = new TextView(this);
         status.setTextColor(0xffd2d9ec);
         status.setTextSize(12);
@@ -77,6 +76,9 @@ public final class GateActivity extends Activity {
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
+        settings.setSupportZoom(true);
+        settings.setBuiltInZoomControls(true);
+        settings.setDisplayZoomControls(false);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -126,9 +128,23 @@ public final class GateActivity extends Activity {
         });
         root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
+        normalBrightness=getWindow().getAttributes().screenBrightness;
         web.loadUrl(HOME);
     }
 
+    /** Keep the live official member page intact: no QR capture, persistence or DOM rewriting. */
+    private void setFocused(boolean enabled) {
+        focused=enabled;
+        tabs.setVisibility(enabled?View.GONE:View.VISIBLE);
+        focus.setText(enabled?"通常表示に戻す":"会員証に集中表示");
+        WindowManager.LayoutParams attrs=getWindow().getAttributes();
+        attrs.screenBrightness=enabled?0.85f:normalBrightness;
+        getWindow().setAttributes(attrs);
+        if(enabled){
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            Toast.makeText(this,"公式会員証を表示し、必要ならピンチで拡大してください",Toast.LENGTH_SHORT).show();
+        }else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
     private int dp(float value) { return PantheonHeader.dp(this, value); }
     private void blocked() {
         failed = true;
@@ -143,6 +159,8 @@ public final class GateActivity extends Activity {
         popup.getMenu().add(0, 1, 0, "再読込");
         popup.getMenu().add(0, 2, 1, "マイページに戻る");
         popup.getMenu().add(0, 3, 2, "公式サイトをブラウザで開く");
+        popup.getMenu().add(0, 4, 3, "旧混雑取得実験");
+        popup.getMenu().add(0, 5, 4, "旧公式UI実験");
         popup.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
                 case 1:
@@ -154,21 +172,26 @@ public final class GateActivity extends Activity {
                     try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(HOME))); }
                     catch (RuntimeException e) { Toast.makeText(this, "ブラウザを開けません", Toast.LENGTH_SHORT).show(); }
                     return true;
+                case 4: startActivity(new Intent(this, GateCongestionActivity.class)); return true;
+                case 5: startActivity(new Intent(this, GatePreviewActivity.class)); return true;
                 default: return false;
             }
         });
         popup.show();
     }
     @Override public void onBackPressed() {
+        if (focused) { setFocused(false); return; }
         if (web != null && web.canGoBack()) web.goBack();
         else finish();
     }
     @Override protected void onResume() {
         super.onResume();
         if (web != null) web.onResume();
+        if(focused)getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
     @Override protected void onPause() {
         if (web != null) web.onPause();
+        if(focused)setFocused(false);
         CookieManager.getInstance().flush();
         super.onPause();
     }
