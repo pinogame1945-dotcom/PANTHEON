@@ -30,7 +30,7 @@ public final class GateActivity extends Activity {
     private LinearLayout tabs;
     private android.widget.Button focus;
     private float normalBrightness;
-    private boolean foreground, autoOpen=true, clicked;
+    private boolean foreground, autoOpen=true, clicked, probing;
     private int probeGeneration, attempts;
     private final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
     // Only inspect public DOM structure. Never read QR contents, credentials or storage.
@@ -47,7 +47,7 @@ public final class GateActivity extends Activity {
             if (!style) {
               style = document.createElement('style');
               style.id = styleId;
-              style.textContent = 'header.header:not(:has(.m_modal)),nav.bottom-navigation:not(:has(.m_modal)){visibility:hidden!important;}';
+              style.textContent = 'div.l_root_container > header.header:not(:has(.m_modal)),div.l_root_container > nav.bottom-navigation:not(:has(.m_modal)){visibility:hidden!important;}';
               document.head.appendChild(style);
             }
             return 'card';
@@ -187,16 +187,18 @@ public final class GateActivity extends Activity {
         else web.loadUrl(HOME);
     }
     private void cancelProbe(){
-        probeGeneration++;
+        probeGeneration++;probing=false;
         handler.removeCallbacksAndMessages(null);
     }
     private void startProbe(){
-        cancelProbe();clicked=false;attempts=0;
+        if(probing)return;
+        cancelProbe();probing=true;clicked=false;attempts=0;
         int generation=probeGeneration;
         probe(generation);
     }
     private void probe(int generation){
-        if(generation!=probeGeneration||!foreground||failed||!isCardHome())return;
+        if(generation!=probeGeneration)return;
+        if(!foreground||failed||!isCardHome()){cancelProbe();return;}
         final boolean allowClick=autoOpen&&!clicked&&!focused;
         web.evaluateJavascript(CARD_PROBE+"("+allowClick+")", result->{
             if(generation!=probeGeneration||!foreground||web==null)return;
@@ -210,7 +212,7 @@ public final class GateActivity extends Activity {
             }else if("\"clicked\"".equals(result)){
                 clicked=true;
                 status.setText("公式会員証 · 読み込み中");
-            }else if("\"other-modal\"".equals(result)||"\"outside\"".equals(result)){
+            }else if(("\"other-modal\"".equals(result)&&!clicked)||"\"outside\"".equals(result)){
                 autoOpen=false;cancelProbe();
                 status.setText("公式画面をご確認ください");return;
             }
@@ -289,7 +291,7 @@ public final class GateActivity extends Activity {
     }
     @Override protected void onPause() {
         foreground=false;
-        boolean reopen=focused;
+        boolean reopen=focused||autoOpen;
         stopCardMode();
         autoOpen=reopen;
         if (web != null) web.onPause();
