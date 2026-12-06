@@ -35,7 +35,7 @@ public final class GatePreviewActivity extends Activity {
     private String inventory="未取得";
     private boolean runningSuite;
     private int suiteStep, pageStarts, pageFinishes, pageProgress;
-    private Button suiteButton;
+    private Button suiteButton, modeButton;
     private int consoleErrors;
     private int fontWarnings;
     private boolean staticMode;
@@ -156,7 +156,7 @@ public final class GatePreviewActivity extends Activity {
             suiteButton.setOnClickListener(v->{if(runningSuite)stopSuite();else startSuite();});
             root.addView(suiteButton,new LinearLayout.LayoutParams(-1,dp(44)));
             root.addView(diagnostics,new LinearLayout.LayoutParams(-1,dp(44)));
-            Button mode=new Button(this);
+            Button mode=new Button(this);modeButton=mode;
             mode.setText("静的HTML表示に切替");
             mode.setOnClickListener(v->{
                 if(runningSuite)stopSuite();
@@ -273,6 +273,7 @@ public final class GatePreviewActivity extends Activity {
         web.stopLoading();
         resetCounters();
         staticMode=suiteStep>=testRoutes.length;
+        if(modeButton!=null)modeButton.setText(staticMode?"JavaScript表示に切替":"静的HTML表示に切替");
         web.getSettings().setJavaScriptEnabled(!staticMode);
         final String route=testRoutes[suiteStep%testRoutes.length];
         status.setText("一括診断 "+(suiteStep+1)+"/6 · "+(staticMode?"静的HTML":"JavaScript")+" · "+route);
