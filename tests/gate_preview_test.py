@@ -14,7 +14,7 @@ assert "GatePreviewActivity.class" in gate
 for required in ["getApplicationInfo", "new ZipFile(info.sourceDir)", "assets/public/",
                  "setDataDirectorySuffix", "setBlockNetworkLoads(true)", "connect-src 'self'",
                  "form-action 'none'", "setAcceptCookie(false)", "setDomStorageEnabled(false)",
-                 "setAllowFileAccess(false)", "setAllowContentAccess(false)", "setGeolocationEnabled(false)", "onConsoleMessage", "localMisses", "summary(errorKinds)", "summary(jsLocations)", "setJavaScriptEnabled(!staticMode)", "fontWarnings", "assetKind(name)",
+                 "setAllowFileAccess(false)", "setAllowContentAccess(false)", "setGeolocationEnabled(false)", "onConsoleMessage", "localMisses", "summary(errorKinds)", "private void runStep()", "private String inventory", "summary(missingNames)", "summary(pageErrors)", "getContentHeight()", "handler.postDelayed", "newPlainText", "summary(jsLocations)", "setJavaScriptEnabled(!staticMode)", "fontWarnings", "assetKind(name)",
                  "shouldInterceptRequest", "IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS",
                  "h.cancel()"]:
     assert required in preview, required
