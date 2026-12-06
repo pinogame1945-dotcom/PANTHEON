@@ -64,6 +64,14 @@ public final class JmaNowcastTest {
         check(JmaNowcast.fresh(1000,901000));
         check(!JmaNowcast.fresh(1000,901001));
         check(!JmaNowcast.fresh(2000,1000));
+        check(JmaNowcast.particleCount(3,1,5)==0);
+        check(JmaNowcast.particleCount(3,9,5)==0);
+        check(JmaNowcast.particleCount(61,2,15)==32);
+        check(JmaNowcast.particleCount(65,9,0)==300);
+        for(int i=2;i<9;i++)check(JmaNowcast.particleCount(61,i,0)<JmaNowcast.particleCount(61,i+1,0));
+        check(JmaNowcast.particleCount(71,1,0)>0);
+        check(JmaNowcast.particleCount(61,-1,2)==109);
+        check(JmaNowcast.particleCount(95,-1,Double.NaN)==109);
         System.out.println("JmaNowcast regression cases passed");
     }
 }
