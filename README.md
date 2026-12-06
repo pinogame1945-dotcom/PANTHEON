@@ -1,6 +1,6 @@
 # PANTHEON
 
-**Current version: v0.25.1** — Android personal dashboard and AI orchestration app.
+**Current version: v0.35.0** — Android personal dashboard and AI orchestration app.
 
 ## Current features
 
@@ -207,3 +207,9 @@ Build: JDK 17, Gradle 8.9, Android SDK 35, `gradle :app:assembleDebug`.
 - Home and weather details share the same LivingLandscape renderer. Its precipitation type and particle count are taken from one current-weather snapshot; non-precipitating codes always draw zero particles. Valid positive JMA nowcast intensity bands map monotonically to 32–300 particles, independently of Open-Meteo accumulation.
 - Missing, expired or no-echo radar data where the model precipitation category is deliberately retained use the previous model density. Snow/thunder/freezing categories retain the existing phase policy. Wind, cloud, time, forecast values and alert scheduling are unchanged.
 - Counts are illustrative rendering parameters, not physical raindrop counts. Existing CI regression tests cover dry-scene gating, band ordering and fallback; real-device appearance still requires verification.
+
+
+## v0.35.0 — GATE experiment
+- Independent FIT PLACE module in Home and Modules, with an official member-site WebView (https://mypage.fitplace.jp/). First login is performed on the official page; standard WebView cookies and DOM storage remain local and are not cleared on exit. Session lifetime and QR availability are determined by the provider.
+- HTTPS exact-host main-frame navigation, mixed content and third-party cookies disabled, normal certificate verification, no JavaScript bridge or credential/QR extraction. External redirects are blocked; the menu provides a browser fallback. Screen capture is blocked on the GATE page. No new permissions, data transmission to AI, or background polling.
+- Device test: open GATE, log in, locate the official member QR, exit/reopen and force-stop/relaunch to check session retention; verify entry/exit at the gym. QR-only UI and migration to GORILLA are deferred. WebView compatibility and login persistence are unverified.
