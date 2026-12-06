@@ -58,6 +58,10 @@ public final class GateActivity extends Activity {
         congestion.setOnClickListener(v -> startActivity(new Intent(this, GateCongestionActivity.class)));
         tabs.addView(congestion, new LinearLayout.LayoutParams(0, dp(48), 1));
         root.addView(tabs);
+        android.widget.Button api = new android.widget.Button(this);
+        api.setText("API接続実験");
+        api.setOnClickListener(v -> startActivity(new Intent(this, GateApiActivity.class)));
+        root.addView(api, new LinearLayout.LayoutParams(-1, dp(44)));
         status = new TextView(this);
         status.setTextColor(0xffd2d9ec);
         status.setTextSize(12);
