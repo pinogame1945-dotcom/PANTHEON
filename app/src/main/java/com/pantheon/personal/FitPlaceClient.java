@@ -27,7 +27,7 @@ final class FitPlaceClient {
     boolean authenticated(){return authenticated&&!closed;}
     private JSONObject request(String method,String path,JSONObject body)throws IOException,JSONException{
         if(closed)throw new Failure("セッション終了");
-        if(!(("GET".equals(method)&&Arrays.asList("/status","/hacomono/member","/wp-studio/favorite?limit=3").contains(path))
+        if(!(("GET".equals(method)&&Arrays.asList("/status","/wp-studio/favorite?limit=3").contains(path))
             ||("POST".equals(method)&&Arrays.asList("/account/login","/account/logout").contains(path))))
             throw new Failure("未許可の操作");
         URI uri=URI.create(BASE+path);
@@ -83,7 +83,7 @@ final class FitPlaceClient {
             return json;
         }finally{
             if(payload!=null)Arrays.fill(payload,(byte)0);
-            con.disconnect();active=null;
+            con.disconnect();active=null;if(closed)clearSession();
         }
     }
     JSONObject loginAndFetch(String email,String password)throws IOException,JSONException{
@@ -110,7 +110,7 @@ final class FitPlaceClient {
         try{if(authenticated())request("POST","/account/logout",new JSONObject());}finally{clearSession();}
     }
     private void clearSession(){authenticated=false;csrf=null;cookies.getCookieStore().removeAll();}
-    void close(){closed=true;HttpsURLConnection c=active;if(c!=null)c.disconnect();}
+    void close(){closed=true;HttpsURLConnection c=active;if(c!=null)c.disconnect();clearSession();}
     static JSONObject parseCongestion(JSONObject response)throws JSONException,Failure{
         JSONObject data=response.optJSONObject("data");
         JSONArray source=data==null?null:data.optJSONArray("wpStudios");
