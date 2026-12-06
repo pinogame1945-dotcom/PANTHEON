@@ -14,13 +14,15 @@ import javax.net.ssl.HttpsURLConnection;
 /** Separate INBOX API: never creates jobs or triggers MCP events. */
 final class InboxClient {
     private final NexusCredentials.Tokens tokens;
-    InboxClient(NexusCredentials.Tokens t){tokens=t;}
+    private final boolean muse;
+    static String sender(String actor){return "muse".equals(actor)?"モガドール":"ChatGPT";}
+    InboxClient(NexusCredentials.Tokens t,String actor){tokens=t;muse="muse".equals(actor);}
     static final class Message {
         final String id,sender,title,body,priority,created;
-        Message(JSONObject j) throws Exception {
+        Message(JSONObject j,String actor) throws Exception {
             id=j.getString("message_id");sender=j.getString("sender");title=j.getString("title");
             body=j.getString("message");priority=j.getString("priority");created=j.getString("created_at");
-            if(id.isEmpty()||id.length()>256||id.equals(".")||id.equals("..")||!sender.equals("ChatGPT")
+            if(id.isEmpty()||id.length()>256||id.equals(".")||id.equals("..")||!sender.equals(InboxClient.sender(actor))
                 ||!(priority.equals("low")||priority.equals("normal")||priority.equals("high"))||created.isEmpty())
                 throw new IOException("Invalid inbox message");
         }
@@ -33,12 +35,12 @@ final class InboxClient {
         return received;
     }
     private JSONObject call(String method,String path) throws Exception {
-        HttpsURLConnection c=(HttpsURLConnection)new URL(NexusClient.BASE+path).openConnection();
+        HttpsURLConnection c=(HttpsURLConnection)new URL((muse?NexusClient.MUSE_BASE:NexusClient.BASE)+path).openConnection();
         try{
             c.setInstanceFollowRedirects(false);c.setConnectTimeout(15000);c.setReadTimeout(30000);c.setUseCaches(false);
             c.setRequestMethod(method);c.setRequestProperty("Accept","application/json");
             c.setRequestProperty("Authorization","Bearer "+tokens.api);
-            c.setRequestProperty("OAI-Sites-Authorization","Bearer "+tokens.sites);
+            if(!muse)c.setRequestProperty("OAI-Sites-Authorization","Bearer "+tokens.sites);
             if("POST".equals(method))c.setRequestProperty("Content-Length","0");
             int status=c.getResponseCode();
             if(status!=200)throw new NexusClient.ApiException(status,"INBOX HTTP "+status);

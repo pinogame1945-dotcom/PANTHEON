@@ -12,11 +12,18 @@ import java.io.IOException;
 final class InboxStore extends SQLiteOpenHelper {
     private static InboxStore instance;
     static synchronized InboxStore get(Context c){if(instance==null)instance=new InboxStore(c.getApplicationContext());return instance;}
-    private InboxStore(Context c){super(c,"inbox.db",null,1);}
+    private InboxStore(Context c){super(c,"inbox.db",null,2);}
     @Override public void onCreate(SQLiteDatabase db){
-        db.execSQL("CREATE TABLE messages (local_id INTEGER PRIMARY KEY AUTOINCREMENT, message_id TEXT NOT NULL UNIQUE, sender TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, priority TEXT NOT NULL, created_at TEXT NOT NULL, saved_at INTEGER NOT NULL, ack_at TEXT, notified INTEGER NOT NULL DEFAULT 0, opened INTEGER NOT NULL DEFAULT 0)");
+        db.execSQL("CREATE TABLE messages (local_id INTEGER PRIMARY KEY AUTOINCREMENT, message_id TEXT NOT NULL, sender TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, priority TEXT NOT NULL, created_at TEXT NOT NULL, saved_at INTEGER NOT NULL, ack_at TEXT, notified INTEGER NOT NULL DEFAULT 0, opened INTEGER NOT NULL DEFAULT 0, UNIQUE(sender,message_id))");
     }
-    @Override public void onUpgrade(SQLiteDatabase db,int a,int b){throw new IllegalStateException("Unknown schema");}
+    @Override public void onUpgrade(SQLiteDatabase db,int a,int b){
+        if(a==1&&b==2){
+            db.execSQL("ALTER TABLE messages RENAME TO messages_v1");
+            onCreate(db);
+            db.execSQL("INSERT INTO messages (local_id,message_id,sender,title,body,priority,created_at,saved_at,ack_at,notified,opened) SELECT local_id,message_id,sender,title,body,priority,created_at,saved_at,ack_at,notified,opened FROM messages_v1");
+            db.execSQL("DROP TABLE messages_v1");
+        }else throw new IllegalStateException("Unknown schema");
+    }
     static final class Row {
         final long localId,saved;final String id,sender,title,body,priority,created,ack;final boolean notified,opened;
         Row(Cursor c){localId=c.getLong(0);id=c.getString(1);sender=c.getString(2);title=c.getString(3);body=c.getString(4);priority=c.getString(5);created=c.getString(6);saved=c.getLong(7);ack=c.getString(8);notified=c.getInt(9)!=0;opened=c.getInt(10)!=0;}
@@ -25,7 +32,7 @@ final class InboxStore extends SQLiteOpenHelper {
     boolean save(InboxClient.Message m) throws Exception {
         SQLiteDatabase db=getWritableDatabase();db.beginTransaction();
         try{
-            Row old=find(m.id);
+            Row old=find(m.sender,m.id);
             if(old!=null){
                 if(!old.sender.equals(m.sender)||!old.title.equals(m.title)||!old.body.equals(m.body)||!old.priority.equals(m.priority)||!old.created.equals(m.created))throw new IOException("Conflicting message ID");
                 db.setTransactionSuccessful();return false;
@@ -34,16 +41,16 @@ final class InboxStore extends SQLiteOpenHelper {
             db.insertOrThrow("messages",null,v);db.setTransactionSuccessful();return true;
         }finally{db.endTransaction();}
     }
-    Row find(String id){try(Cursor c=getReadableDatabase().query("messages",COLS,"message_id=?",new String[]{id},null,null,null)){return c.moveToFirst()?new Row(c):null;}}
-    private ArrayList<Row> rows(String where,String order,String limit){
+    Row find(String sender,String id){try(Cursor c=getReadableDatabase().query("messages",COLS,"sender=? AND message_id=?",new String[]{sender,id},null,null,null)){return c.moveToFirst()?new Row(c):null;}}
+    private ArrayList<Row> rows(String where,String[] args,String order,String limit){
         ArrayList<Row> out=new ArrayList<>();
-        try(Cursor c=getReadableDatabase().query("messages",COLS,where,null,null,null,order,limit)){while(c.moveToNext())out.add(new Row(c));}
+        try(Cursor c=getReadableDatabase().query("messages",COLS,where,args,null,null,order,limit)){while(c.moveToNext())out.add(new Row(c));}
         return out;
     }
-    ArrayList<Row> recent(int limit){return rows(null,"local_id DESC",String.valueOf(limit));}
-    ArrayList<Row> unacked(){return rows("ack_at IS NULL","local_id ASC",null);}
-    ArrayList<Row> unnotified(){return rows("notified=0 AND opened=0","local_id ASC",null);}
-    void acked(String id,String at){ContentValues v=new ContentValues();v.put("ack_at",at);getWritableDatabase().update("messages",v,"message_id=?",new String[]{id});}
-    void notified(String id){ContentValues v=new ContentValues();v.put("notified",1);getWritableDatabase().update("messages",v,"message_id=?",new String[]{id});}
-    void opened(String id){ContentValues v=new ContentValues();v.put("opened",1);getWritableDatabase().update("messages",v,"message_id=?",new String[]{id});}
+    ArrayList<Row> recent(int limit){return rows(null,null,"local_id DESC",String.valueOf(limit));}
+    ArrayList<Row> unacked(String sender){return rows("sender=? AND ack_at IS NULL",new String[]{sender},"local_id ASC",null);}
+    ArrayList<Row> unnotified(String sender){return rows("sender=? AND notified=0 AND opened=0",new String[]{sender},"local_id ASC",null);}
+    void acked(String sender,String id,String at){ContentValues v=new ContentValues();v.put("ack_at",at);getWritableDatabase().update("messages",v,"sender=? AND message_id=?",new String[]{sender,id});}
+    void notified(String sender,String id){ContentValues v=new ContentValues();v.put("notified",1);getWritableDatabase().update("messages",v,"sender=? AND message_id=?",new String[]{sender,id});}
+    void opened(String sender,String id){ContentValues v=new ContentValues();v.put("opened",1);getWritableDatabase().update("messages",v,"sender=? AND message_id=?",new String[]{sender,id});}
 }

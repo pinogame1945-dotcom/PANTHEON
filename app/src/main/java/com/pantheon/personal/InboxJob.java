@@ -22,9 +22,12 @@ import java.util.Map;
 
 /** Periodic inbox sync and opt-in bounded background receive test. */
 public final class InboxJob extends JobService {
-    static final int PERIODIC=49301, MANUAL=49302, TEST=49303;
+    static final int PERIODIC=49301, MANUAL=49302, TEST=49303, MUSE_TEST=49304;
     private static final String NORMAL="inbox_normal_v1", HIGH="inbox_high_v1", LOW="inbox_low_v1";
-    private static final Object SYNC=new Object();
+    private static final Object CHAT_LOCK=new Object(), MUSE_LOCK=new Object();
+    static boolean isTest(int id){return id==TEST||id==MUSE_TEST;}
+    static String testActor(int id){return id==MUSE_TEST?"muse":"chatgpt";}
+    static String tag(InboxStore.Row row){return "inbox:"+("モガドール".equals(row.sender)?"muse:":"")+row.id;}
     private final Handler main=new Handler(Looper.getMainLooper());
     private final Map<Integer,Run> runs=new HashMap<>();
     private static final class Run {
@@ -39,7 +42,7 @@ public final class InboxJob extends JobService {
         if(pending(c,id))return true;
         JobInfo.Builder b=new JobInfo.Builder(id,new ComponentName(c,InboxJob.class)).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY);
         if(id==PERIODIC)b.setPeriodic(15*60*1000L).setPersisted(true);
-        else if(id==TEST)b.setMinimumLatency(15000L);
+        else if(isTest(id))b.setMinimumLatency(15000L);
         else b.setMinimumLatency(0);
         try{return scheduler(c).schedule(b.build())==JobScheduler.RESULT_SUCCESS;}catch(RuntimeException e){return false;}
     }
@@ -55,22 +58,32 @@ public final class InboxJob extends JobService {
         run.thread=new Thread(()->{
             boolean retry=false;
             try{
-                if(p.getJobId()==TEST){
+                if(isTest(p.getJobId())){
+                    String actor=testActor(p.getJobId());
                     long end=SystemClock.elapsedRealtime()+180000L;
                     do{
-                        int count=sync(run);
+                        int count=sync(run,actor);
                         if(run.stopped)break;
-                        if(count>0){prefs(this).edit().putString("test","新着受信成功").apply();break;}
-                        if(SystemClock.elapsedRealtime()>=end){prefs(this).edit().putString("test","新着なし（試験終了）").apply();break;}
+                        if(count>0){prefs(this).edit().putString("test_"+actor,"新着受信成功").apply();break;}
+                        if(SystemClock.elapsedRealtime()>=end){prefs(this).edit().putString("test_"+actor,"新着なし（試験終了）").apply();break;}
                         Thread.sleep(5000);
                     }while(!run.stopped);
-                }else sync(run);
+                }else {
+                    NexusCredentials credentials=new NexusCredentials(this);
+                    for(String actor:new String[]{"chatgpt","muse"}){
+                        if(run.stopped)break;
+                        if(!credentials.ready(actor))continue;
+                        try{sync(run,actor);}catch(Exception e){
+                            recordError(actor,e);
+                            if(!(e instanceof NexusClient.ApiException && (((NexusClient.ApiException)e).http==401||((NexusClient.ApiException)e).http==403)))retry=p.getJobId()==PERIODIC;
+                        }
+                    }
+                }
             }catch(InterruptedException e){retry=false;}
             catch(Exception e){
                 if(!run.stopped){
                     String msg=NexusClient.errorMessage(e);
-                    prefs(this).edit().putString("error",msg).apply();
-                    if(p.getJobId()==TEST)prefs(this).edit().putString("test","試験失敗："+msg).apply();
+                    if(isTest(p.getJobId())){String actor=testActor(p.getJobId());recordError(actor,e);prefs(this).edit().putString("test_"+actor,"試験失敗："+msg).apply();}
                     retry=p.getJobId()==PERIODIC && !(e instanceof NexusClient.ApiException && (((NexusClient.ApiException)e).http==401||((NexusClient.ApiException)e).http==403));
                 }
             }
@@ -81,34 +94,36 @@ public final class InboxJob extends JobService {
     @Override public boolean onStopJob(JobParameters p){
         Run run=runs.remove(p.getJobId());
         if(run!=null){run.stopped=true;run.thread.interrupt();}
-        if(p.getJobId()==TEST)prefs(this).edit().putString("test","OSにより中断").apply();
+        if(isTest(p.getJobId()))prefs(this).edit().putString("test_"+testActor(p.getJobId()),"OSにより中断").apply();
         return p.getJobId()==PERIODIC;
     }
     @Override public void onDestroy(){for(Run r:runs.values()){r.stopped=true;r.thread.interrupt();}runs.clear();super.onDestroy();}
-    private int sync(Run run) throws Exception {
-        synchronized(SYNC){
+    private void recordError(String actor,Exception e){prefs(this).edit().putString("error_"+actor,NexusClient.errorMessage(e)).apply();}
+    private int sync(Run run,String actor) throws Exception {
+        synchronized("muse".equals(actor)?MUSE_LOCK:CHAT_LOCK){
             if(run.stopped)return 0;
-            SharedPreferences p=prefs(this);p.edit().putLong("last_attempt",System.currentTimeMillis()).apply();
+            SharedPreferences p=prefs(this);p.edit().putLong("last_attempt_"+actor,System.currentTimeMillis()).apply();
             InboxStore store=InboxStore.get(this);
-            InboxClient client=new InboxClient(new NexusCredentials(this).load());
+            String sender=InboxClient.sender(actor);
+            InboxClient client=new InboxClient(new NexusCredentials(this).loadFor(actor),actor);
             JSONArray data=client.list();
             int count=0;Exception problem=null;
             for(int i=0;i<data.length();i++){
                 if(run.stopped)return count;
-                try{if(store.save(new InboxClient.Message(data.getJSONObject(i))))count++;}
+                try{if(store.save(new InboxClient.Message(data.getJSONObject(i),actor)))count++;}
                 catch(Exception e){problem=e;}
             }
-            for(InboxStore.Row row:store.unnotified()){
+            for(InboxStore.Row row:store.unnotified(sender)){
                 if(run.stopped)return count;
                 try{notifyRow(store,row);}catch(RuntimeException e){problem=e;}
             }
-            for(InboxStore.Row row:store.unacked()){
+            for(InboxStore.Row row:store.unacked(sender)){
                 if(run.stopped)return count;
-                try{store.acked(row.id,client.ack(row.id));}
+                try{store.acked(sender,row.id,client.ack(row.id));}
                 catch(Exception e){problem=e;if(e instanceof NexusClient.ApiException&&(((NexusClient.ApiException)e).http==401||((NexusClient.ApiException)e).http==403))break;}
             }
             if(problem!=null)throw problem;
-            p.edit().putLong("last_success",System.currentTimeMillis()).putInt("last_count",count).remove("error").apply();
+            p.edit().putLong("last_success_"+actor,System.currentTimeMillis()).putInt("last_count_"+actor,count).remove("error_"+actor).apply();
             return count;
         }
     }
@@ -117,13 +132,13 @@ public final class InboxJob extends JobService {
         channels(this);
         String ch=row.priority.equals("high")?HIGH:row.priority.equals("low")?LOW:NORMAL;
         if(!nm.areNotificationsEnabled()||nm.getNotificationChannel(ch).getImportance()==NotificationManager.IMPORTANCE_NONE)return;
-        Intent i=new Intent(this,InboxActivity.class).setData(Uri.parse("pantheon://inbox/message/"+Uri.encode(row.id))).putExtra("message_id",row.id);
+        Intent i=new Intent(this,InboxActivity.class).setData(Uri.parse("pantheon://inbox/message/"+Uri.encode(row.sender)+"/"+Uri.encode(row.id))).putExtra("message_id",row.id).putExtra("sender",row.sender);
         PendingIntent pi=PendingIntent.getActivity(this,0,i,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
         String body=row.body.length()>2000?row.body.substring(0,2000):row.body;
         Notification n=new Notification.Builder(this,ch).setSmallIcon(android.R.drawable.ic_dialog_email)
             .setContentTitle(row.sender+" · "+row.title).setContentText(body)
             .setStyle(new Notification.BigTextStyle().bigText(body)).setContentIntent(pi)
             .setAutoCancel(true).setOnlyAlertOnce(true).setVisibility(Notification.VISIBILITY_PRIVATE).build();
-        nm.notify("inbox:"+row.id,1,n);store.notified(row.id);
+        nm.notify(tag(row),1,n);store.notified(row.sender,row.id);
     }
 }
