@@ -21,3 +21,6 @@ for forbidden in ['addJavascriptInterface(', 'evaluateJavascript(', 'handler.pro
                   'removeAllCookies(', 'clearHistory(', 'setWebContentsDebuggingEnabled(true)']:
     assert forbidden not in gate, forbidden
 print("GATE navigation, manifest and WebView configuration PASS")
+
+for required in ["setFocused(!focused)", "FLAG_KEEP_SCREEN_ON", "setBuiltInZoomControls(true)", "attrs.screenBrightness=enabled?0.85f:normalBrightness", "if(focused)setFocused(false)", "GateApiActivity.class"]:
+    assert required in gate, required
