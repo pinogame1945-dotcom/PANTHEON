@@ -90,6 +90,9 @@ public final class NexusActivity extends Activity {
             thread=b.getString("thread");
             if(thread!=null)drafts.put(thread,b.getString("draft",""));
         }
+        if(b==null&&getIntent().hasExtra("memoria_thread")){
+            project=getIntent().getStringExtra("memoria_project");thread=getIntent().getStringExtra("memoria_thread");
+        }
         if(store.name("projects",project)==null) {
             project=null;
             thread=null;

@@ -72,6 +72,7 @@ final class ChronosStore extends SQLiteOpenHelper {
     private void prune(SQLiteDatabase db,long now) {
         db.delete("events","time<?",new String[]{Long.toString(now-KEEP_DAYS*DAY)});
     }
+    synchronized void pruneForSearch(){prune(getWritableDatabase(),System.currentTimeMillis());}
     static boolean appEvent(int type){return type==APP_OPEN||type==APP_CLOSE;}
     static boolean supported(int type) {
         return appEvent(type)||type==SCREEN_ON||type==SCREEN_OFF||type==LOCK||type==UNLOCK;

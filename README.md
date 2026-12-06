@@ -184,3 +184,6 @@ Build: JDK 17, Gradle 8.9, Android SDK 35, `gradle :app:assembleDebug`.
 
 ### v0.29.0 — ATLAS experiment
 - Google Play services passive location subscription (30s minimum delivery interval), last-location cache lookup via periodic job (15min nominal), activity transition subscription. No active location request or foreground service. Explicit opt-in; background location and activity permissions required. Registration retry and boot/update recovery, stop/unsubscribe, local 30-day storage, source-separated dedup and cross-source counts. Receipt and measurement times are separate; motion measurement time reconstructed from elapsed realtime. Cache accepts up to 24h old fixes. No Timeline API or transmission of ATLAS records. CHRONOS integration deferred pending device results.
+
+### v0.30.0 — MEMORIA
+- Local live cross-source search: notifications (non-ongoing), clipboard, notes, NEXUS, INBOX, routine runs, CHRONOS usage events. Literal Unicode NFKC + case + kana normalization, AND, negative terms, quoted phrase, source and period filters, original text detail and source navigation. No copied index, no AI/network search; asynchronous cancellable full scan. Original retention applies, 60 results per page (up to 600 displayed). ATLAS stays separate during experiment; MIMIR not implemented yet.

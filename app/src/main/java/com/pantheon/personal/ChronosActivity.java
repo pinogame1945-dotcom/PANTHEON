@@ -29,6 +29,7 @@ public final class ChronosActivity extends Activity {
         super.onCreate(b);
         if(getIntent().getBooleanExtra("dawn",false)){base=0xff343054;top=0xff7b80c8;}
         if(b!=null){try{day=LocalDate.parse(b.getString("day"));}catch(Exception ignored){}filter=b.getString("filter","ALL");}
+        if(b==null&&getIntent().hasExtra("memoria_day"))try{day=LocalDate.parse(getIntent().getStringExtra("memoria_day"));}catch(Exception ignored){}
         ui=new HomeUi(this);
         LinearLayout root=ui.column();
         root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{top,base}));
