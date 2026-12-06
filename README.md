@@ -1,6 +1,6 @@
 # PANTHEON
 
-**Current version: v0.35.4** — Android personal dashboard and AI orchestration app.
+**Current version: v0.35.5** — Android personal dashboard and AI orchestration app.
 
 ## Current features
 
@@ -234,3 +234,9 @@ Build: JDK 17, Gradle 8.9, Android SDK 35, `gradle :app:assembleDebug`.
 ## v0.35.4 — GATE offline rendering comparison
 - Separate font CSP counts from other errors. Report bounded, deduplicated JS error categories and local script basenames/line numbers only; no raw messages or network URLs.
 - Add a static HTML mode (JavaScript disabled) to distinguish packaged HTML rendering from JS startup. The switch resets in-memory diagnostic counters. Existing network, native bridge, cookie and storage restrictions remain unchanged. No live data or authentication. Device verification pending.
+
+
+## v0.35.5 — GATE combined offline report
+- Inspect installed base APK metadata, web asset counts, Nuxt build filenames, expected route presence and Android/WebView versions. Split APK count is reported, not inspected.
+- One-button six-condition matrix: home, login layout and store layout with JS enabled/disabled; observe each condition for five seconds, record resource counts, page lifecycle/progress/height, HTTP/WebView errors, bounded sanitized local asset names and JS categories. Late callbacks may overlap observations; content height is not a visual success criterion. Stops when leaving activity. Copy report manually via clipboard; no automatic upload or raw console/remote URL collection.
+- No auth, native bridge or external network enabled; existing QR tab unchanged. Device verification pending.
