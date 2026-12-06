@@ -25,7 +25,15 @@ with sqlite3.connect(":memory:") as db:
 ns="{http://schemas.android.com/apk/res/android}"
 layout=ET.parse(root/"res/layout/pantheon_widget.xml")
 ids={e.attrib[ns+"id"].split("/")[-1] for e in layout.iter() if ns+"id" in e.attrib}
+roomy=ET.parse(root/"res/layout/pantheon_widget_roomy.xml")
+roomy_ids={e.attrib[ns+"id"].split("/")[-1] for e in roomy.iter() if ns+"id" in e.attrib}
+assert ids == roomy_ids
+def view(tree,id):
+    return next(e for e in tree.iter() if e.attrib.get(ns+"id","").endswith("/"+id))
+assert view(roomy,"widget_temp").attrib[ns+"textSize"]=="42sp"
+assert view(roomy,"widget_voice_body").attrib[ns+"maxLines"]=="3"
 provider=(java/"PantheonWidget.java").read_text()
+assert "OPTION_APPWIDGET_MIN_HEIGHT" in provider and "R.layout.pantheon_widget_roomy" in provider
 assert set(re.findall(r'R\.id\.(widget_\w+)',provider)) <= ids
 assert "widget_updated" not in ids
 assert "widget_weather" in ids and "widget_voice" in ids and "widget_routine" in ids

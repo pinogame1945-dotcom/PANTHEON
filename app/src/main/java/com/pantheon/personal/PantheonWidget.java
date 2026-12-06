@@ -128,7 +128,17 @@ public final class PantheonWidget extends AppWidgetProvider {
         } catch(Exception ignored) {}
     }
     private static void render(Context c,int[] ids) {
-        RemoteViews v=new RemoteViews(c.getPackageName(),R.layout.pantheon_widget);
+        AppWidgetManager manager=AppWidgetManager.getInstance(c);
+        for(int id:ids) {
+            Bundle options=manager.getAppWidgetOptions(id);
+            float scale=Math.max(1f,c.getResources().getConfiguration().fontScale);
+            boolean roomy=options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)>=Math.ceil(180*scale)
+                    &&options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)>=Math.ceil(250*scale);
+            renderOne(c,manager,id,roomy);
+        }
+    }
+    private static void renderOne(Context c,AppWidgetManager manager,int id,boolean roomy) {
+        RemoteViews v=new RemoteViews(c.getPackageName(),roomy?R.layout.pantheon_widget_roomy:R.layout.pantheon_widget);
         weather(c,v);
         v.setTextViewText(R.id.widget_voice_header,"VOICE");
         v.setTextViewText(R.id.widget_voice_sender,"新着なし");
@@ -165,6 +175,6 @@ public final class PantheonWidget extends AppWidgetProvider {
                 .setAction("com.pantheon.personal.WIDGET_VOICE").putExtra("category","spontaneous")));
         v.setOnClickPendingIntent(R.id.widget_routine,open(c,2603,new Intent(c,InboxActivity.class)
                 .setAction("com.pantheon.personal.WIDGET_ROUTINE").putExtra("category","routine")));
-        AppWidgetManager.getInstance(c).updateAppWidget(ids,v);
+        manager.updateAppWidget(id,v);
     }
 }
