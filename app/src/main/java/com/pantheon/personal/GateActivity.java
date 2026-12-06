@@ -25,6 +25,7 @@ public final class GateActivity extends Activity {
     private static final int MAX_QR_CHECKS=48;
     private final Handler qrHandler=new Handler(android.os.Looper.getMainLooper());
     private final Runnable qrTick=this::probeQr;
+    private final Runnable qrTimeout=()->{if(!destroyed&&!browserMode&&!qrSeen)showError("会員証の読み込みがタイムアウトしました");};
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private String trace="";
     // Presentation only; no QR content or credential extraction. Keep every official modal child.
@@ -81,7 +82,7 @@ public final class GateActivity extends Activity {
         cover=new FrameLayout(this);cover.setBackgroundColor(0xff1a3768);cover.setClickable(true);
         LinearLayout message=new LinearLayout(this);message.setOrientation(1);message.setGravity(Gravity.CENTER);message.setPadding(dp(16),dp(12),dp(16),dp(12));
         coverText=text(message,"公式会員証を取得しています",16,0xfff7f8ff);coverText.setGravity(Gravity.CENTER);
-        Button browser=new Button(this);browser.setText("ブラウザモード");browser.setOnClickListener(v->enterBrowser());message.addView(browser);
+        TextView hint=text(message,"ログイン・公式ページは右上の ⋮ から",12,0xffc6d2e7);hint.setGravity(Gravity.CENTER);
         cardFrame.addView(cover,new FrameLayout.LayoutParams(-1,-1));cover.addView(message,new FrameLayout.LayoutParams(-1,-1));
         congestionRefresh=section(body,"混雑状況","更新",this::refreshCongestion);
         congestionStatus=text(body,"未取得",12,0xffc6d2e7);
@@ -104,7 +105,7 @@ public final class GateActivity extends Activity {
             @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap icon){
                 if(!allowed(Uri.parse(url))){view.stopLoading();showError("別サイトへの遷移を停止しました");return;}
                 cancelQrProbe();qrClicked=false;qrSeen=false;qrChecks=0;failed=false;
-                if(!browserMode)hideQr("公式会員証を読み込み中…");
+                if(!browserMode){hideQr("公式会員証を読み込み中…");qrRefresh.setEnabled(false);armTimeout();}
             }
             @Override public void onPageFinished(WebView view,String url){
                 CookieManager.getInstance().flush();
@@ -124,7 +125,8 @@ public final class GateActivity extends Activity {
     }
     private TextView text(LinearLayout p,String v,int size,int color){TextView t=new TextView(this);t.setText(v);t.setTextSize(size);t.setTextColor(color);t.setPadding(0,dp(4),0,dp(4));p.addView(t);return t;}
     private boolean officialPage(){return web!=null&&allowed(Uri.parse(web.getUrl()==null?"":web.getUrl()));}
-    private void cancelQrProbe(){qrEpoch++;qrInFlight=false;qrHandler.removeCallbacks(qrTick);}
+    private void cancelQrProbe(){qrEpoch++;qrInFlight=false;qrHandler.removeCallbacks(qrTick);qrHandler.removeCallbacks(qrTimeout);}
+    private void armTimeout(){qrHandler.removeCallbacks(qrTimeout);qrHandler.postDelayed(qrTimeout,20000);}
     private void scheduleQr(long delay){qrHandler.removeCallbacks(qrTick);if(foreground&&!browserMode&&!failed&&web!=null)qrHandler.postDelayed(qrTick,delay);}
     private void hideQr(String message){qrSeen=false;coverText.setText(message);qrStatus.setText(message);cover.setVisibility(View.VISIBLE);qrRefresh.setEnabled(true);}
     private void reloadQr(){
@@ -132,9 +134,7 @@ public final class GateActivity extends Activity {
         cancelQrProbe();qrClicked=false;qrChecks=0;failed=false;
         hideQr("公式会員証を更新中…");qrRefresh.setEnabled(false);
         web.stopLoading();web.loadUrl(HOME);
-        // A bounded loading watchdog also recovers a stalled main document.
-        final int epoch=qrEpoch;
-        qrHandler.postDelayed(()->{if(!destroyed&&!browserMode&&!qrSeen&&!qrRefresh.isEnabled()&&epoch==qrEpoch){showError("会員証の読み込みがタイムアウトしました");}},20000);
+        armTimeout();
     }
     private void probeQr(){
         if(!foreground||browserMode||failed||qrInFlight||!officialPage())return;
@@ -144,7 +144,7 @@ public final class GateActivity extends Activity {
             if(epoch!=qrEpoch)return;qrInFlight=false;
             if(!foreground||browserMode||failed||!officialPage())return;
             if("\"qr\"".equals(value)){
-                qrSeen=true;cover.setVisibility(View.GONE);qrStatus.setText("公式会員証 · 有効期限は公式表示を確認");qrRefresh.setEnabled(true);scheduleQr(1000);
+                qrSeen=true;qrHandler.removeCallbacks(qrTimeout);cover.setVisibility(View.GONE);qrStatus.setText("公式会員証 · 有効期限は公式表示を確認");qrRefresh.setEnabled(true);scheduleQr(1000);
             }else if(qrSeen||"\"layout\"".equals(value)){
                 showError("会員証が閉じたか、公式画面の確認が必要です。更新してください。");
             }else{
@@ -222,7 +222,7 @@ public final class GateActivity extends Activity {
         }});popup.show();
     }
     @Override public void onBackPressed(){if(browserMode){exitBrowser();return;}finish();}
-    @Override protected void onResume(){super.onResume();foreground=true;if(web!=null)web.onResume();if(!browserMode&&!failed)scheduleQr(250);refreshCongestion();}
-    @Override protected void onPause(){foreground=false;cancelQrProbe();if(web!=null)web.onPause();CookieManager.getInstance().flush();super.onPause();}
+    @Override protected void onResume(){super.onResume();foreground=true;if(web!=null)web.onResume();if(!browserMode&&!failed){if(!qrSeen)armTimeout();scheduleQr(250);}refreshCongestion();}
+    @Override protected void onPause(){foreground=false;cancelQrProbe();if(!browserMode){cover.setVisibility(View.VISIBLE);coverText.setText("公式会員証を確認中…");qrChecks=0;}if(web!=null)web.onPause();CookieManager.getInstance().flush();super.onPause();}
     @Override protected void onDestroy(){destroyed=true;foreground=false;cancelQrProbe();qrHandler.removeCallbacksAndMessages(null);worker.shutdown();if(web!=null){web.stopLoading();if(web.getParent() instanceof ViewGroup)((ViewGroup)web.getParent()).removeView(web);web.destroy();web=null;}super.onDestroy();}
 }
