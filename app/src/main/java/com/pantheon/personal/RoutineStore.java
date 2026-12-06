@@ -8,12 +8,14 @@ import java.util.*;
 
 final class RoutineStore extends SQLiteOpenHelper {
     private static RoutineStore instance;
+    private final Context app;
     static synchronized RoutineStore get(Context c) {
         if(instance==null)instance=new RoutineStore(c.getApplicationContext());
         return instance;
     }
     private RoutineStore(Context c) {
         super(c,"routine.db",null,1);
+        app=c.getApplicationContext();
     }
     @Override public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE tasks (id TEXT PRIMARY KEY, name TEXT NOT NULL, prompt TEXT NOT NULL, actor TEXT NOT NULL, mode TEXT NOT NULL, minute INTEGER NOT NULL, days INTEGER NOT NULL, interval_min INTEGER NOT NULL, enabled INTEGER NOT NULL, notify INTEGER NOT NULL, next_at INTEGER NOT NULL, archived INTEGER NOT NULL DEFAULT 0)");
@@ -106,6 +108,15 @@ final class RoutineStore extends SQLiteOpenHelper {
             id
         },"queued DESC, id DESC",limit);
     }
+    synchronized Task nextWidgetTask() {
+        try(Cursor c=getReadableDatabase().rawQuery("SELECT "+T+" FROM tasks WHERE archived=0 AND enabled=1 AND next_at>0 ORDER BY next_at,id LIMIT 1",null)) {
+            return c.moveToFirst()?new Task(c):null;
+        }
+    }
+    synchronized Run latestWidgetResult() {
+        ArrayList<Run> result=runs("status IN ('completed','failed') AND task_id IN (SELECT id FROM tasks WHERE archived=0)",null,"finished DESC,queued DESC,id DESC",1);
+        return result.isEmpty()?null:result.get(0);
+    }
     synchronized ArrayList<Run> due(long now) {
         return runs("status IN ('queued','waiting') AND check_at<=?",new String[]{
             Long.toString(now)
@@ -149,6 +160,7 @@ final class RoutineStore extends SQLiteOpenHelper {
         } else db.update("tasks",v,"id=?",new String[]{
             id
         });
+        PantheonWidget.requestRefresh(app);
         return id;
     }
     synchronized void toggle(String id) {
@@ -160,6 +172,7 @@ final class RoutineStore extends SQLiteOpenHelper {
         getWritableDatabase().update("tasks",v,"id=?",new String[]{
             id
         });
+        PantheonWidget.requestRefresh(app);
     }
     synchronized void archive(String id) {
         ContentValues v=new ContentValues();
@@ -169,6 +182,7 @@ final class RoutineStore extends SQLiteOpenHelper {
         getWritableDatabase().update("tasks",v,"id=?",new String[]{
             id
         });
+        PantheonWidget.requestRefresh(app);
     }
     private boolean active(String id) {
         try(Cursor c=getReadableDatabase().rawQuery("SELECT 1 FROM runs WHERE task_id=? AND status IN ('queued','waiting') LIMIT 1",new String[]{
@@ -196,7 +210,9 @@ final class RoutineStore extends SQLiteOpenHelper {
     synchronized String manual(String id) {
         Task t=task(id);
         if(t==null||t.archived||active(id))return null;
-        return insert(t,System.currentTimeMillis(),0);
+        String runId=insert(t,System.currentTimeMillis(),0);
+        PantheonWidget.requestRefresh(app);
+        return runId;
     }
     synchronized void enqueueDue(long now) {
         SQLiteDatabase db=getWritableDatabase();
@@ -215,6 +231,7 @@ final class RoutineStore extends SQLiteOpenHelper {
         } finally {
             db.endTransaction();
         }
+        PantheonWidget.requestRefresh(app);
     }
     synchronized long nextWork() {
         try(Cursor c=getReadableDatabase().rawQuery("SELECT MIN(at) FROM (SELECT next_at AS at FROM tasks WHERE enabled=1 AND archived=0 UNION ALL SELECT check_at AS at FROM runs WHERE status IN ('queued','waiting'))",null)) {
@@ -243,6 +260,7 @@ final class RoutineStore extends SQLiteOpenHelper {
         v.put("error",error);
         v.put("finished",System.currentTimeMillis());
         update(id,v);
+        PantheonWidget.requestRefresh(app);
     }
     synchronized void notified(String id) {
         ContentValues v=new ContentValues();

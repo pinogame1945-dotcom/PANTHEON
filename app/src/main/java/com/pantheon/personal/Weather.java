@@ -69,6 +69,7 @@ final class Weather {
     }
     void resume() {
         stopped=false;
+        PantheonWidget.requestRefresh(activity);
         if(allowed())refresh(false);
     }
     void pause() {
@@ -225,6 +226,7 @@ final class Weather {
                     airUpdated=0;
                     airStatus="取得中…";
                     cache.edit().putString("json",data.toString()).putString("place",place).putLong("updated",updated).putLong("lat",Double.doubleToLongBits(lat)).putLong("lon",Double.doubleToLongBits(lon)).remove("air").remove("airUpdated").apply();
+                    PantheonWidget.requestRefresh(activity);
                     changed.run();
                 });
                 try {

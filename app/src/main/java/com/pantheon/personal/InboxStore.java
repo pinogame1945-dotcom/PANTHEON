@@ -11,12 +11,14 @@ import java.io.IOException;
 /** Device-local inbox. Server ACK follows committed insert, not UI display or notification. */
 final class InboxStore extends SQLiteOpenHelper {
     private static InboxStore instance;
+    private final Context app;
     static synchronized InboxStore get(Context c) {
         if(instance==null)instance=new InboxStore(c.getApplicationContext());
         return instance;
     }
     private InboxStore(Context c) {
         super(c,"inbox.db",null,3);
+        app=c.getApplicationContext();
     }
     @Override public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE messages (local_id INTEGER PRIMARY KEY AUTOINCREMENT, message_id TEXT NOT NULL, sender TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, priority TEXT NOT NULL, created_at TEXT NOT NULL, saved_at INTEGER NOT NULL, ack_at TEXT, notified INTEGER NOT NULL DEFAULT 0, opened INTEGER NOT NULL DEFAULT 0, category TEXT NOT NULL DEFAULT 'spontaneous', task_id TEXT, task_name TEXT, run_id TEXT, UNIQUE(sender,message_id))");
@@ -86,6 +88,7 @@ final class InboxStore extends SQLiteOpenHelper {
             return true;
         } finally {
             db.endTransaction();
+            PantheonWidget.requestRefresh(app);
         }
     }
     Row find(String sender,String id) {
@@ -151,5 +154,6 @@ final class InboxStore extends SQLiteOpenHelper {
         getWritableDatabase().update("messages",v,"sender=? AND message_id=?",new String[]{
             sender,id
         });
+        PantheonWidget.requestRefresh(app);
     }
 }

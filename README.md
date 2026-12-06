@@ -150,3 +150,10 @@ Build: JDK 17, Gradle 8.9, Android SDK 35, `gradle :app:assembleDebug`.
 - Exclude archived tasks from the main ROUTINE list, refresh signature, home dashboard and scheduled enqueue selection using the same store query. Disabled tasks remain visible.
 - Preserve task definitions and execution history. Access archived tasks from the ROUTINE overflow menu; previously queued or submitted executions retain their existing behavior.
 - Add a host SQLite regression test using the actual task queries and archive update. No schema, API, job ID or signing changes.
+
+
+### v0.26.0 — ホーム画面ウィジェット
+- 4×2を推奨する天気・VOICE・ROUTINEの統合ウィジェットを追加。ホーム画面のウィジェット一覧から PANTHEON を選択する。
+- 天気は気温・天気・地点・最高最低を表示し、更新時刻は表示しない。最後にアプリで取得した地点の予報を、配置中のみネットワーク制約付き30分周期で更新する（OSによる遅延あり）。バックグラウンド位置取得は行わない。別キャッシュを使用し本体の詳細予報を上書きしない。
+- VOICEは未読優先で最新のメッセージと未読件数、ROUTINEは有効な次回予定と削除されていないタスクの最新完了・失敗結果を表示。各領域はタップで対応画面に遷移する。
+- ホーム画面にメッセージ本文が表示される点に注意。AIへの新規送信・受信周期の変更・DBスキーマ変更なし。

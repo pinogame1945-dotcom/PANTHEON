@@ -144,7 +144,21 @@ public class MainActivity extends Activity {
             weatherPage=b.getBoolean("weatherPage");
             weatherScreen.restorePage(b.getInt("weatherDetailPage"));
         }
+        if("com.pantheon.personal.WIDGET_WEATHER".equals(getIntent().getAction())) {
+            page=0;
+            module=-1;
+            weatherPage=true;
+        }
         render();
+    }
+    @Override protected void onNewIntent(android.content.Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if("com.pantheon.personal.WIDGET_WEATHER".equals(intent.getAction())) {
+            page=0;
+            module=-1;
+            openWeather();
+        }
     }
     @Override public void onSaveInstanceState(Bundle b) {
         super.onSaveInstanceState(b);
