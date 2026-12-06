@@ -58,13 +58,17 @@ final class LivingLandscape extends View {
     private String sceneKey="",pendingKey="",failedKey="";
     private Future<?> job;
     private long nextCheck;
-    private int kind=ProceduralWeather.CLEAR;
-    private float cloud,wind,drift,amount;
+    private final int kind,particleCount;
+    private float cloud,wind,drift;
     private final long start=SystemClock.uptimeMillis();
 
     LivingLandscape(Context c,Weather weather,boolean dawn,int top,int base) {
         super(c);
         this.weather=weather;
+        long now=System.currentTimeMillis();
+        int code=JmaNowcast.displayCode(weather.data,now);
+        kind=ProceduralWeather.kind(code);
+        particleCount=JmaNowcast.particleCount(code,JmaNowcast.level(weather.data,now),weather.current("precipitation"));
         this.top=top;
         this.base=base;
         disk=new AtomicFile(new File(c.getCacheDir(),"procedural-last-v4.cache"));
@@ -156,11 +160,9 @@ final class LivingLandscape extends View {
     private void request() {
         float progress=daylight(weather,now(weather));
         int phase=phase(progress);
-        kind=ProceduralWeather.kind(weather.code());
         cloud=ProceduralWeather.clamp(value(weather.current("cloud_cover"),kind==0?0:kind==1?45:95)/100);
         wind=Math.max(0,Math.min(25,value(weather.current("wind_speed_10m"),2)));
         drift=(float)-Math.sin(Math.toRadians(value(weather.current("wind_direction_10m"),270)))*(.008f+wind*.003f);
-        amount=Math.max(0,Math.min(15,value(weather.current("precipitation"),2)));
         // Width cap keeps generation cost predictable; scene coordinates preserve composition.
         int w=Math.min(900,getWidth()),h=Math.max(1,Math.round(w*760f/900));
         if(w<=0)return;
@@ -349,7 +351,7 @@ final class LivingLandscape extends View {
         }
     }
     private void weatherParticles(Canvas c,float w,float h,float t,boolean snow) {
-        int count=Math.min(300,(int)(85+amount*12));
+        int count=particleCount;
         for(int i=0;i<count;i++) {
             float a=particles[i*4],b=particles[i*4+1],s=particles[i*4+2],z=particles[i*4+3];
             float y=wrap(b+t*(snow?.07f+s*.08f:.62f+s*.53f))*h;
