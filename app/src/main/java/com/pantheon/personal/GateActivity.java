@@ -30,6 +30,57 @@ public final class GateActivity extends Activity {
     private LinearLayout tabs;
     private android.widget.Button focus;
     private float normalBrightness;
+    private final android.os.Handler qrHandler=new android.os.Handler(android.os.Looper.getMainLooper());
+    private int qrGeneration, qrAttempts;
+    private boolean resumed, autoPending=true, opening, clicked;
+    private static final int QR_ATTEMPTS=24;
+    // Only public, user-visible controls on the official top-level member page.
+    // The QR image, URL, contents, timers and account data are never read.
+    private static final String QR_SCRIPT = """
+        (function(action){
+          if(location.origin!=='https://mypage.fitplace.jp')return 'outside';
+          const marker='data-pantheon-qr-focus';
+          const styleId='pantheon-qr-focus-style';
+          function restore(){
+            document.querySelectorAll('['+marker+']').forEach(e=>e.removeAttribute(marker));
+            const style=document.getElementById(styleId);if(style)style.remove();
+          }
+          if(action==='restore'){restore();return 'restored';}
+          if(location.pathname!=='/'){restore();return 'outside';}
+          function visible(e){
+            if(!e||!e.isConnected||!e.getClientRects().length)return false;
+            const r=e.getBoundingClientRect(),s=getComputedStyle(e);
+            return r.width>0&&r.height>0&&r.bottom>0&&r.right>0&&
+              r.top<innerHeight&&r.left<innerWidth&&s.visibility==='visible'&&
+              s.display!=='none'&&s.opacity!=='0';
+          }
+          const modal=Array.from(document.querySelectorAll('.m_modal')).find(m=>
+            visible(m)&&visible(m.querySelector('.qr-container > img')));
+          if(modal){
+            restore();
+            // Only cover the background when the original modal already spans the viewport.
+            // Never hide siblings, error banners, buttons, or any modal children.
+            const r=modal.getBoundingClientRect();
+            if(r.left<=1&&r.top<=1&&r.right>=innerWidth-1&&r.bottom>=innerHeight-1){
+              const style=document.createElement('style');style.id=styleId;
+              style.textContent='.m_modal[data-pantheon-qr-focus="1"]{background-color:#102c60!important;}';
+              (document.head||document.documentElement).appendChild(style);
+              modal.setAttribute(marker,'1');
+            }
+            return 'visible';
+          }
+          restore();
+          if(action==='open'){
+            // Do not open a QR over any existing official modal or dialog.
+            if(Array.from(document.querySelectorAll('.m_modal,[role="dialog"]')).some(visible))return 'blocked';
+            const b=document.querySelector('button[data-testid="footer-button-qr"]');
+            if(visible(b)&&!b.disabled&&b.getAttribute('aria-disabled')!=='true'){
+              b.click();return 'clicked';
+            }
+          }
+          return 'waiting';
+        })
+        """;
 
     static boolean allowed(Uri uri) {
         return uri != null && "https".equalsIgnoreCase(uri.getScheme())
@@ -58,8 +109,8 @@ public final class GateActivity extends Activity {
         tabs.addView(api, new LinearLayout.LayoutParams(0, dp(48), 1));
         root.addView(tabs);
         focus = new android.widget.Button(this);
-        focus.setText("会員証に集中表示");
-        focus.setOnClickListener(v -> setFocused(!focused));
+        focus.setText("会員証を開く");
+        focus.setOnClickListener(v -> { if(focused||opening)leaveQr();else beginQr(); });
         root.addView(focus, new LinearLayout.LayoutParams(-1, dp(44)));
         status = new TextView(this);
         status.setTextColor(0xffd2d9ec);
@@ -101,11 +152,15 @@ public final class GateActivity extends Activity {
                     blocked();
                     return;
                 }
+                cancelQr(false);
                 failed = false;
                 status.setText("FIT PLACE 公式マイページ · 読み込み中");
             }
             @Override public void onPageFinished(WebView view, String url) {
-                if (!failed && allowed(Uri.parse(url))) status.setText("FIT PLACE 公式マイページ");
+                if (!failed && allowed(Uri.parse(url))) {
+                    status.setText("FIT PLACE 公式マイページ");
+                    maybeAutoOpen();
+                }
                 CookieManager.getInstance().flush();
             }
             @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
@@ -132,22 +187,80 @@ public final class GateActivity extends Activity {
         web.loadUrl(HOME);
     }
 
-    /** Keep the live official member page intact: no QR capture, persistence or DOM rewriting. */
+    /** Native focus only; the official modal and its update logic stay intact. */
     private void setFocused(boolean enabled) {
         focused=enabled;
         tabs.setVisibility(enabled?View.GONE:View.VISIBLE);
-        focus.setText(enabled?"通常表示に戻す":"会員証に集中表示");
+        focus.setText(enabled?"通常表示に戻す":"会員証を開く");
         WindowManager.LayoutParams attrs=getWindow().getAttributes();
         attrs.screenBrightness=enabled?0.85f:normalBrightness;
         getWindow().setAttributes(attrs);
         if(enabled){
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            Toast.makeText(this,"公式会員証を表示し、必要ならピンチで拡大してください",Toast.LENGTH_SHORT).show();
+            status.setText("公式会員証 · 有効期限・更新は公式ページに従います");
         }else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+    private boolean homePage(){
+        if(web==null||web.getUrl()==null)return false;
+        Uri u=Uri.parse(web.getUrl());
+        return allowed(u)&&"/".equals(u.getPath());
+    }
+    private void maybeAutoOpen(){
+        if(autoPending&&resumed&&!failed&&homePage()&&!opening&&!focused){
+            autoPending=false;
+            beginQr();
+        }
+    }
+    private void beginQr(){
+        if(!resumed||failed||web==null)return;
+        if(!homePage()){
+            autoPending=true;web.loadUrl(HOME);return;
+        }
+        autoPending=false;
+        cancelQr(false);
+        opening=true;clicked=false;qrAttempts=0;
+        focus.setText("会員証を開いています · 中止");
+        status.setText("公式会員証を確認中…");
+        pollQr(qrGeneration);
+    }
+    private void pollQr(int generation){
+        if(generation!=qrGeneration||!resumed||failed||!homePage())return;
+        if(!opening&&!focused)return;
+        String action=opening&&!clicked?"open":"inspect";
+        web.evaluateJavascript(QR_SCRIPT+"("+org.json.JSONObject.quote(action)+")",result->{
+            if(generation!=qrGeneration||!resumed||web==null||failed||!homePage())return;
+            if("\"visible\"".equals(result)){
+                opening=false;
+                if(!focused)setFocused(true);
+                qrHandler.postDelayed(()->pollQr(generation),1000);
+                return;
+            }
+            if(focused){leaveQr();return;}
+            if("\"clicked\"".equals(result))clicked=true;
+            if("\"blocked\"".equals(result)||"\"outside\"".equals(result)||++qrAttempts>=QR_ATTEMPTS){
+                leaveQr();
+                status.setText("会員証の自動表示ができません。公式ページでログイン・確認してください。");
+                return;
+            }
+            qrHandler.postDelayed(()->pollQr(generation),500);
+        });
+    }
+    private void cancelQr(boolean restore){
+        ++qrGeneration;qrHandler.removeCallbacksAndMessages(null);
+        opening=false;clicked=false;
+        if(focused)setFocused(false);
+        else if(focus!=null)focus.setText("会員証を開く");
+        if(restore&&web!=null&&homePage())
+            web.evaluateJavascript(QR_SCRIPT+"(\"restore\")",null);
+    }
+    private void leaveQr(){
+        autoPending=false;cancelQr(true);
+        if(!failed)status.setText("FIT PLACE 公式マイページ");
     }
     private int dp(float value) { return PantheonHeader.dp(this, value); }
     private void blocked() {
         failed = true;
+        cancelQr(true);
         status.setText("別サイトへの遷移を停止しました。必要ならメニューからブラウザで開いてください。");
     }
     private void showError() {
@@ -164,10 +277,11 @@ public final class GateActivity extends Activity {
         popup.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
                 case 1:
+                    leaveQr();autoPending=true;
                     if (allowed(Uri.parse(web.getUrl() == null ? "" : web.getUrl()))) web.reload();
                     else web.loadUrl(HOME);
                     return true;
-                case 2: web.loadUrl(HOME); return true;
+                case 2: leaveQr();web.loadUrl(HOME); return true;
                 case 3:
                     try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(HOME))); }
                     catch (RuntimeException e) { Toast.makeText(this, "ブラウザを開けません", Toast.LENGTH_SHORT).show(); }
@@ -180,22 +294,25 @@ public final class GateActivity extends Activity {
         popup.show();
     }
     @Override public void onBackPressed() {
-        if (focused) { setFocused(false); return; }
+        if (focused||opening) { leaveQr(); return; }
         if (web != null && web.canGoBack()) web.goBack();
         else finish();
     }
     @Override protected void onResume() {
         super.onResume();
+        resumed=true;
         if (web != null) web.onResume();
-        if(focused)getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        maybeAutoOpen();
     }
     @Override protected void onPause() {
+        resumed=false;
+        cancelQr(true);
         if (web != null) web.onPause();
-        if(focused)setFocused(false);
         CookieManager.getInstance().flush();
         super.onPause();
     }
     @Override protected void onDestroy() {
+        resumed=false;cancelQr(false);
         if (web != null) {
             web.stopLoading();
             if (web.getParent() instanceof android.view.ViewGroup)
