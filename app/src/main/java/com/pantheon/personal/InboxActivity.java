@@ -23,7 +23,10 @@ public final class InboxActivity extends Activity {
     private final int white=0xfff7f8ff,muted=0xffc1cce5;
     private final Handler main=new Handler(Looper.getMainLooper());
     private LinearLayout body;
-    private TextView status,automatic,test,museTest;
+    private TextView status,automatic,test,museTest,routineTab,voiceTab;
+    private String category="spontaneous";
+    private ScrollView scroll;
+    private final java.util.HashSet<String> collapsed=new java.util.HashSet<>();
     private int limit=100;private String signature="";
     private final Runnable tick=new Runnable(){public void run(){render();main.postDelayed(this,1500);}};
     private int dp(float n){return PantheonHeader.dp(this,n);}
@@ -45,9 +48,16 @@ public final class InboxActivity extends Activity {
         automatic=button("",()->{if(InboxJob.enabled(this)){InboxJob.disable(this);render();}else schedule(InboxJob.PERIODIC);});add(header,automatic);
         test=button("ChatGPT 受信試験",()->schedule(InboxJob.TEST));LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(-1,-2);tp.topMargin=dp(8);header.addView(test,tp);
         museTest=button("モガドール 受信試験",()->schedule(InboxJob.MUSE_TEST));LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(-1,-2);mp.topMargin=dp(8);header.addView(museTest,mp);
-        ScrollView scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));body=column();body.setPadding(dp(16),dp(8),dp(16),dp(16));scroll.addView(body);
-        String id=getIntent().getStringExtra("message_id");if(id!=null){String sender=getIntent().getStringExtra("sender");InboxStore.Row row=InboxStore.get(this).find(sender==null?"ChatGPT":sender,id);if(row!=null)detail(row);}
+        LinearLayout tabs=new LinearLayout(this);tabs.setPadding(dp(16),dp(4),dp(16),dp(4));
+        routineTab=button("ROUTINE",()->select("routine"));voiceTab=button("VOICE",()->select("spontaneous"));
+        LinearLayout.LayoutParams left=new LinearLayout.LayoutParams(0,-2,1);left.rightMargin=dp(8);
+        tabs.addView(routineTab,left);tabs.addView(voiceTab,new LinearLayout.LayoutParams(0,-2,1));add(root,tabs);
+        if(b!=null)category=b.getString("category","spontaneous");
+        scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));body=column();body.setPadding(dp(16),dp(8),dp(16),dp(16));scroll.addView(body);
+        String id=getIntent().getStringExtra("message_id");if(id!=null){String sender=getIntent().getStringExtra("sender");InboxStore.Row row=InboxStore.get(this).find(sender==null?"ChatGPT":sender,id);if(row!=null){category=row.category;detail(row);}}
     }
+    @Override protected void onSaveInstanceState(Bundle out){super.onSaveInstanceState(out);out.putString("category",category);}
+    private void select(String value){if(category.equals(value))return;category=value;limit=100;signature="";render();scroll.scrollTo(0,0);}
     @Override protected void onResume(){super.onResume();main.removeCallbacks(tick);main.post(tick);}
     @Override protected void onPause(){main.removeCallbacks(tick);super.onPause();}
     private void schedule(int id){
@@ -82,23 +92,46 @@ public final class InboxActivity extends Activity {
             if(p.contains("error_"+actor))summary.append(" · ").append(p.getString("error_"+actor,""));
         }
         status.setText(summary.toString());
-        ArrayList<InboxStore.Row> rows=InboxStore.get(this).recent(limit);StringBuilder key=new StringBuilder();
+        InboxStore store=InboxStore.get(this);
+        int routineUnread=store.unread("routine"),voiceUnread=store.unread("spontaneous");
+        routineTab.setText("ROUTINE"+(routineUnread>0?" · "+routineUnread:""));voiceTab.setText("VOICE"+(voiceUnread>0?" · "+voiceUnread:""));
+        routineTab.setBackground(rounded("routine".equals(category)?0x806b79ff:0x30ffffff));
+        voiceTab.setBackground(rounded("spontaneous".equals(category)?0x806b79ff:0x30ffffff));
+        ArrayList<InboxStore.Row> rows=store.recent(category,limit);StringBuilder key=new StringBuilder();
         for(InboxStore.Row r:rows)key.append(r.localId).append(':').append(r.ack).append(':').append(r.notified).append(':').append(r.opened).append(';');
-        String k=limit+"|"+key;if(k.equals(signature))return;signature=k;body.removeAllViews();
-        if(rows.isEmpty()){add(body,text("受信メッセージはありません。",15,muted,false));return;}
-        for(InboxStore.Row r:rows){
+        String k=category+"|"+limit+"|"+key;if(k.equals(signature))return;signature=k;body.removeAllViews();
+        boolean routine="routine".equals(category);
+        add(body,text(routine?"定期依頼への報告":"AIからの自発的な発言",13,muted,false));
+        if(rows.isEmpty()){add(body,text(routine?"定期報告はまだありません。":"受信メッセージはありません。",15,muted,false));return;}
+        if(routine){
+            java.util.LinkedHashMap<String,ArrayList<InboxStore.Row>> groups=new java.util.LinkedHashMap<>();
+            for(InboxStore.Row r:rows){
+                String group=r.sender.length()+":"+r.sender+r.taskId;
+                groups.computeIfAbsent(group,x->new ArrayList<>()).add(r);
+            }
+            for(java.util.Map.Entry<String,ArrayList<InboxStore.Row>> entry:groups.entrySet()){
+                String group=entry.getKey();ArrayList<InboxStore.Row> reports=entry.getValue();InboxStore.Row latest=reports.get(0);
+                boolean hidden=collapsed.contains(group);
+                TextView heading=button((hidden?"▸ ":"▾ ")+latest.taskName+" · "+latest.sender+" ("+reports.size()+")",()->{
+                    if(!collapsed.add(group))collapsed.remove(group);signature="";render();
+                });
+                LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,-2);hp.topMargin=dp(12);hp.bottomMargin=dp(8);body.addView(heading,hp);
+                if(!hidden)for(InboxStore.Row r:reports)addCard(r);
+            }
+        }else for(InboxStore.Row r:rows)addCard(r);
+        if(rows.size()>=limit)add(body,button("以前のメッセージを表示",()->{limit+=100;render();}));
+    }
+    private void addCard(InboxStore.Row r){
             LinearLayout card=column();card.setPadding(dp(14),dp(12),dp(14),dp(12));card.setBackground(rounded(0x25ffffff));
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(10);body.addView(card,lp);
             add(card,text((r.opened?"":"●  ")+r.title,17,white,true));
             TextView preview=text(r.body,14,white,false);preview.setMaxLines(4);preview.setEllipsize(android.text.TextUtils.TruncateAt.END);add(card,preview);
             add(card,text(r.sender+" · "+r.priority+" · "+serverDate(r.created)+"\n"+(r.ack==null?"ACK待ち":"ACK済み")+(r.notified?" · 通知処理済み":""),12,muted,false));
             card.setOnClickListener(v->detail(r));
-        }
-        if(rows.size()>=limit)add(body,button("以前のメッセージを表示",()->{limit+=100;render();}));
     }
     private void detail(InboxStore.Row r){
         InboxStore.get(this).opened(r.sender,r.id);getSystemService(NotificationManager.class).cancel(InboxJob.tag(r),1);
-        ScrollView scroll=new ScrollView(this);TextView full=new TextView(this);full.setTextIsSelectable(true);full.setPadding(dp(20),dp(12),dp(20),dp(12));full.setText(r.body+"\n\n"+r.sender+" · "+r.priority+"\n送信："+serverDate(r.created)+"\n端末保存："+date(r.saved)+"\nACK："+(r.ack==null?"待ち":serverDate(r.ack))+"\nID："+r.id);scroll.addView(full);
+        ScrollView scroll=new ScrollView(this);TextView full=new TextView(this);full.setTextIsSelectable(true);full.setPadding(dp(20),dp(12),dp(20),dp(12));full.setText(r.body+"\n\n"+r.sender+" · "+r.priority+"\n送信："+serverDate(r.created)+"\n端末保存："+date(r.saved)+"\nACK："+(r.ack==null?"待ち":serverDate(r.ack))+"\nID："+r.id+"\n分類："+("routine".equals(r.category)?"ROUTINE":"VOICE")+("routine".equals(r.category)?"\nタスク："+r.taskName+"\nタスクID："+r.taskId+"\n実行ID："+r.runId:""));scroll.addView(full);
         new AlertDialog.Builder(this).setTitle(r.title).setView(scroll).setPositiveButton("閉じる",null).show();
         if(body!=null)render();
     }

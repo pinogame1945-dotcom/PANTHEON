@@ -136,7 +136,7 @@ public final class InboxJob extends JobService {
         PendingIntent pi=PendingIntent.getActivity(this,0,i,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
         String body=row.body.length()>2000?row.body.substring(0,2000):row.body;
         Notification n=new Notification.Builder(this,ch).setSmallIcon(android.R.drawable.ic_dialog_email)
-            .setContentTitle(row.sender+" · "+row.title).setContentText(body)
+            .setContentTitle(row.sender+" · "+("routine".equals(row.category)?"ROUTINE":"VOICE")+" · "+row.title).setContentText(body)
             .setStyle(new Notification.BigTextStyle().bigText(body)).setContentIntent(pi)
             .setAutoCancel(true).setOnlyAlertOnce(true).setVisibility(Notification.VISIBILITY_PRIVATE).build();
         nm.notify(tag(row),1,n);store.notified(row.sender,row.id);
