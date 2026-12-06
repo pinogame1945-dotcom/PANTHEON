@@ -1,6 +1,6 @@
 # PANTHEON
 
-**Current version: v0.36.0** — Android personal dashboard and AI orchestration app.
+**Current version: v0.36.1** — Android personal dashboard and AI orchestration app.
 
 ## Current features
 
@@ -270,3 +270,7 @@ Build: JDK 17, Gradle 8.9, Android SDK 35, `gradle :app:assembleDebug`.
 ## v0.36.0 — GATE practical views
 - Main navigation is member card and congestion. Member-card focus mode hides native tabs, allows pinch zoom, sets temporary 85% brightness and keeps the screen awake until leaving focus mode; the official live WebView page is preserved, including its login, warnings and QR refresh. No QR extraction, image caching or DOM modification. The authenticated site DOM and direct member-card route are not verified; users still navigate to the official member card manually. Existing experiments remain accessible via the menu.
 - Congestion view renders normalized API data as store cards with large counts, categorical four-level indicator (not occupancy percentage), official update timestamp if available, and local retrieval timestamp. Unknown values stay unknown; empty results and failures show explicit messages. Login panel hides during authenticated use and diagnostic/JSON copy controls are collapsed by default. The current in-memory session and permission checks remain unchanged; closing the activity still discards the local session. No periodic fetch or new permissions. Device/build verification pending.
+
+
+## v0.36.1 — GATE automatic member-card display
+- On the official HTTPS root page, use the user-observed `footer-button-qr` control once per bounded foreground attempt. Detect the visible `.m_modal` containing `.qr-container > img`; preserve the original modal, its controls, warnings and refresh lifecycle. Hide only the verified root header and bottom navigation while the modal is visible (reversible CSS); restore normal display when closed, paused or manually exited. No QR content reading, persistence, JavaScript bridge or new network calls. Login and error screens remain official. If the selector changes, wait at most 24 probes then show manual fallback. Device validation pending.
