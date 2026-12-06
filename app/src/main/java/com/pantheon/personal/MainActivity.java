@@ -262,6 +262,13 @@ public class MainActivity extends Activity {
             });
             title.setContentDescription("戻る");
         }
+        if(module<0){
+            TextView shortcut=txt("＋ アイコン",13,white,true);
+            shortcut.setGravity(Gravity.CENTER);
+            shortcut.setContentDescription("ホーム画面にモジュールアイコンを追加");
+            shortcut.setOnClickListener(v->ModuleShortcuts.show(this,dawn));
+            bar.addView(shortcut,new LinearLayout.LayoutParams(dp(90),-1));
+        }
         add(header,bar,page==0&&module<0?38:48);
         space(header,page==0&&module<0?8:24);
         if(module>=0) {
@@ -400,7 +407,7 @@ public class MainActivity extends Activity {
         r.addView(icon,new LinearLayout.LayoutParams(dp(48),dp(48)));
         LinearLayout words=column();words.setPadding(dp(14),0,dp(4),0);
         add(words,txt("GATE",18,white,true),-2);space(words,5);
-        add(words,txt("FIT PLACE · 入退館実験",12,muted,false),-2);
+        add(words,txt("FIT PLACE · 入退館・混雑状況",12,muted,false),-2);
         weight(r,words);r.addView(txt("›",27,muted,false));add(c,r,-2);
         clickable(c,0x25000000,24,()->{
             android.content.Intent i=new android.content.Intent(this,GateActivity.class);
