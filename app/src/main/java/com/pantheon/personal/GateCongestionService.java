@@ -15,12 +15,12 @@ public final class GateCongestionService extends AccessibilityService {
     static final String TARGET="jp.fitplace.app";
     static final String PREF="gate_congestion";
     static final long ARM_MS=120_000L;
-    static volatile boolean connected, buttonAvailable;
+    static volatile boolean connected, buttonAvailable, buttonSeen;
     static volatile long armedAt=-1;
     private AccessibilityButtonController controller;
     private final AccessibilityButtonController.AccessibilityButtonCallback callback=
         new AccessibilityButtonController.AccessibilityButtonCallback(){
-            @Override public void onClicked(AccessibilityButtonController c){capture();}
+            @Override public void onClicked(AccessibilityButtonController c){buttonSeen=true;capture();}
             @Override public void onAvailabilityChanged(AccessibilityButtonController c,boolean available){buttonAvailable=available;}
         };
     static SharedPreferences prefs(Context c){return c.getSharedPreferences(PREF,Context.MODE_PRIVATE);}
@@ -37,7 +37,7 @@ public final class GateCongestionService extends AccessibilityService {
     @Override public void onDestroy(){detach();super.onDestroy();}
     private void detach(){
         if(controller!=null){controller.unregisterAccessibilityButtonCallback(callback);controller=null;}
-        connected=false;buttonAvailable=false;
+        connected=false;buttonAvailable=false;buttonSeen=false;
         armedAt=-1;
     }
     private void result(String status){
