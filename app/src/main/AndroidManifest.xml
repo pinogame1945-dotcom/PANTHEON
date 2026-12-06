@@ -27,6 +27,8 @@
         <service android:name=".RoutineJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
         <service android:name=".InboxJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
         <activity android:name=".MonitorActivity" android:exported="false"/>
+        <activity android:name=".ChronosActivity" android:exported="false"/>
+        <service android:name=".ChronosJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
         <service android:name=".NexusBackgroundJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
         <receiver android:name=".PantheonWidget" android:exported="false" android:label="PANTHEON · 天気 / AI">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>

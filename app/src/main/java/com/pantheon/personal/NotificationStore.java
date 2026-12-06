@@ -172,6 +172,15 @@ final class NotificationStore extends SQLiteOpenHelper {
             return c.moveToFirst()?new Entry(c):null;
         }
     }
+    // Metadata only; existing notification retention/deletion still governs these rows.
+    synchronized ArrayList<ChronosStore.Event> chronos(long start,long end) {
+        prune(false);
+        ArrayList<ChronosStore.Event> out=new ArrayList<>();
+        try(Cursor c=getReadableDatabase().rawQuery("SELECT posted,app FROM notices WHERE ongoing_hidden=0 AND posted>=? AND posted<? ORDER BY posted DESC,_id DESC",new String[]{Long.toString(start),Long.toString(end)})) {
+            while(c.moveToNext())out.add(new ChronosStore.Event(c.getLong(0),"NOTICE",c.getString(1),"通知受信"));
+        }
+        return out;
+    }
     synchronized int unread(String pkg) {
         try(Cursor c=getReadableDatabase().rawQuery("SELECT count(*) FROM notices WHERE ongoing_hidden=0 AND unread=1"+(pkg==null?"":" AND pkg=?"),pkg==null?null:new String[]{
             pkg
