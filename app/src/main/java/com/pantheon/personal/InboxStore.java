@@ -54,6 +54,11 @@ final class InboxStore extends SQLiteOpenHelper {
         return out;
     }
     ArrayList<Row> recent(String category,int limit){return rows("category=?",new String[]{category},"julianday(created_at) DESC, local_id DESC",String.valueOf(limit));}
+    Row newestVoice(){
+        ArrayList<Row> rows=rows("category=? AND opened=0",new String[]{"spontaneous"},"julianday(created_at) DESC, local_id DESC","1");
+        if(rows.isEmpty())rows=recent("spontaneous",1);
+        return rows.isEmpty()?null:rows.get(0);
+    }
     int unread(String category){try(Cursor c=getReadableDatabase().rawQuery("SELECT COUNT(*) FROM messages WHERE category=? AND opened=0",new String[]{category})){return c.moveToFirst()?c.getInt(0):0;}}
     ArrayList<Row> unacked(String sender){return rows("sender=? AND ack_at IS NULL",new String[]{sender},"local_id ASC",null);}
     ArrayList<Row> unnotified(String sender){return rows("sender=? AND notified=0 AND opened=0",new String[]{sender},"local_id ASC",null);}

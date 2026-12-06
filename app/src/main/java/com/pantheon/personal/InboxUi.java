@@ -34,6 +34,7 @@ final class InboxUi {
     static String date(long t){return t==0?"—":new java.text.SimpleDateFormat("MM/dd HH:mm",Locale.JAPAN).format(new Date(t));}
     static String fullDate(long t){return t==0?"—":new java.text.SimpleDateFormat("yyyy/MM/dd HH:mm:ss",Locale.JAPAN).format(new Date(t));}
     static String serverDate(String s){if(s==null)return "—";try{return date(java.time.Instant.parse(s).toEpochMilli());}catch(Exception ex){return s;}}
+    static String serverFullDate(String s){if(s==null)return "—";try{return fullDate(java.time.Instant.parse(s).toEpochMilli());}catch(Exception ex){return s;}}
     void copy(String s){((android.content.ClipboardManager)a.getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("AI report",s));Toast.makeText(a,"コピーしました",Toast.LENGTH_SHORT).show();}
     final class Page {
         final Dialog dialog;final LinearLayout content;

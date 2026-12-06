@@ -150,7 +150,7 @@ public final class InboxActivity extends Activity {
         LinearLayout l=page.content;
         add(l,ui.text(r.sender+"  ·  "+serverDate(r.created)+("high".equals(r.priority)?"  ·  重要":""),13,InboxUi.accent(r.sender),true));
         ui.space(l,10);add(l,ui.text(r.title,22,white,true));ui.space(l,16);ui.markdown(l,r.body);ui.space(l,12);
-        ui.fold(l,"受信・開発情報","送信："+r.created+"\n端末保存："+InboxUi.fullDate(r.saved)+"\nACK："+(r.ack==null?"待ち":r.ack)+"\n優先度："+r.priority+"\nID："+r.id+"\n分類："+r.category+("routine".equals(r.category)?"\nタスク："+r.taskName+"\nタスクID："+r.taskId+"\n実行ID："+r.runId:""));
+        ui.fold(l,"受信・開発情報","送信："+InboxUi.serverFullDate(r.created)+"\n端末保存："+InboxUi.fullDate(r.saved)+"\nACK："+(r.ack==null?"待ち":InboxUi.serverFullDate(r.ack))+"\n優先度："+r.priority+"\nID："+r.id+"\n分類："+r.category+("routine".equals(r.category)?"\nタスク："+r.taskName+"\nタスクID："+r.taskId+"\n実行ID："+r.runId:""));
         if(body!=null)render();
     }
 }

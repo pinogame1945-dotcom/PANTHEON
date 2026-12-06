@@ -106,8 +106,7 @@ public class MainActivity extends Activity {
         try{
             InboxStore inbox=InboxStore.get(this);RoutineStore routines=RoutineStore.get(this);
             int unread=inbox.unread("spontaneous");
-            java.util.ArrayList<InboxStore.Row> voice=inbox.recent("spontaneous",50);
-            InboxStore.Row newest=voice.isEmpty()?null:voice.get(0);for(InboxStore.Row m:voice)if(!m.opened){newest=m;break;}
+            InboxStore.Row newest=inbox.newestVoice();
             java.util.ArrayList<RoutineStore.Task> tasks=routines.tasks();java.util.ArrayList<RoutineStore.Run> reports=new java.util.ArrayList<>();
             int chat=0,muse=0,active=0,failed=0;long next=Long.MAX_VALUE;
             StringBuilder key=new StringBuilder().append(unread).append(InboxJob.enabled(this));
@@ -124,16 +123,16 @@ public class MainActivity extends Activity {
             TextView fold=txt(expanded?"⌃":"⌄",22,muted,true);fold.setGravity(Gravity.CENTER);topRow.addView(fold,new LinearLayout.LayoutParams(dp(44),dp(44)));
             clickable(fold,0x16000000,14,()->{getPreferences(MODE_PRIVATE).edit().putBoolean("ai_collapsed",expanded).apply();aiSignature="";updateAiDashboard();});add(aiHost,topRow,-2);
             if(!expanded){add(aiHost,txt("VOICE 未読 "+unread+"件  ·  定期タスク "+(chat+muse)+"件",13,muted,false),-2);return;}
+            LinearLayout voiceCard=card(aiHost);LinearLayout vr=row();weight(vr,txt("VOICE"+(unread>0?"  ·  未読 "+unread:""),16,white,true));vr.addView(txt("›",24,muted,false));add(voiceCard,vr,-2);space(voiceCard,7);
+            if(newest==null)add(voiceCard,txt("まだ発言はありません",13,muted,false),-2);
+            else{add(voiceCard,txt(newest.sender+"  ·  "+InboxUi.serverDate(newest.created),12,InboxUi.accent(newest.sender),true),-2);space(voiceCard,5);add(voiceCard,txt(newest.title,15,white,true),-2);TextView pv=txt(InboxUi.preview(newest.body),14,white,false);pv.setMaxLines(3);pv.setEllipsize(android.text.TextUtils.TruncateAt.END);add(voiceCard,pv,-2);}
+            final InboxStore.Row selected=newest;clickable(voiceCard,0x25000000,24,()->openInbox("spontaneous",selected,null));
             LinearLayout c=card(aiHost);LinearLayout actors=row();
             LinearLayout c1=column(),c2=column();add(c1,txt("ChatGPT",15,InboxUi.accent("chatgpt"),true),-2);space(c1,4);add(c1,txt(chat+"件 有効",13,muted,false),-2);
             add(c2,txt("モガドール",15,InboxUi.accent("muse"),true),-2);space(c2,4);add(c2,txt(muse+"件 有効",13,muted,false),-2);weight(actors,c1);weight(actors,c2);add(c,actors,-2);
             space(c,12);add(c,txt("実行待ち・回答待ち "+active+"件  ·  最終実行失敗 "+failed+"件",12,muted,false),-2);
             space(c,5);add(c,txt("次回  "+(next==Long.MAX_VALUE?"予定なし":InboxUi.date(next)),13,white,true),-2);
-            LinearLayout voiceCard=card(aiHost);LinearLayout vr=row();weight(vr,txt("VOICE"+(unread>0?"  ·  未読 "+unread:""),16,white,true));vr.addView(txt("›",24,muted,false));add(voiceCard,vr,-2);space(voiceCard,7);
-            if(newest==null)add(voiceCard,txt("まだ発言はありません",13,muted,false),-2);
-            else{add(voiceCard,txt(newest.sender+"  ·  "+InboxUi.serverDate(newest.created),12,InboxUi.accent(newest.sender),true),-2);space(voiceCard,5);add(voiceCard,txt(newest.title,15,white,true),-2);TextView pv=txt(InboxUi.preview(newest.body),14,white,false);pv.setMaxLines(3);pv.setEllipsize(android.text.TextUtils.TruncateAt.END);add(voiceCard,pv,-2);}
-            final InboxStore.Row selected=newest;clickable(voiceCard,0x25000000,24,()->openInbox("spontaneous",selected,null));
-            LinearLayout routine=card(aiHost);LinearLayout rr=row();weight(rr,txt("ROUTINE  ·  最新結果",16,white,true));rr.addView(txt("›",24,muted,false));add(routine,rr,-2);rr.setOnClickListener(v->openInbox("routine",null,null));
+            LinearLayout routine=card(aiHost);LinearLayout rr=row();weight(rr,txt("ROUTINE  ·  最新の実行",16,white,true));rr.addView(txt("›",24,muted,false));add(routine,rr,-2);rr.setOnClickListener(v->openInbox("routine",null,null));
             reports.sort((x,y)->Long.compare(y.queued,x.queued));
             if(reports.isEmpty()){space(routine,8);add(routine,txt("まだ実行結果はありません",13,muted,false),-2);}
             for(int j=0;j<Math.min(2,reports.size());j++){
