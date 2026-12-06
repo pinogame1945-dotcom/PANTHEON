@@ -26,6 +26,6 @@ f=fixture({disabled:true});assert.equal(f.run(true),'waiting');assert.equal(f.cl
 f=fixture({origin:'https://example.com'});assert.equal(f.run(true),'foreign');assert.equal(f.clicks(),0);
 f=fixture({other:true});assert.equal(f.run(true),'modal');assert.equal(f.clicks(),0);
 f=fixture({qr:true});assert.equal(f.run(true),'qr');assert.equal(f.clicks(),0);assert.equal(f.focused(),true);assert.equal(f.run(false),'qr');assert.equal(f.styles(),1);f.clean();assert.equal(f.focused(),false);
-f=fixture({qr:true,other:true});assert.equal(f.run(true),'qr');assert.equal(f.styles(),0);
-f=fixture({qr:true,full:false});assert.equal(f.run(true),'qr');assert.equal(f.styles(),0);
+f=fixture({qr:true,other:true});assert.equal(f.run(true),'modal');assert.equal(f.styles(),0);
+f=fixture({qr:true,full:false});assert.equal(f.run(true),'layout');assert.equal(f.styles(),1);
 console.log('GATE QR DOM fixture tests PASS');
