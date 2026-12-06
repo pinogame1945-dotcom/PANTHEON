@@ -13,6 +13,9 @@ final class FitPlaceClient {
     private static final int LIMIT=1024*1024;
     private final java.net.CookieManager cookies=new java.net.CookieManager(null,CookiePolicy.ACCEPT_ORIGINAL_SERVER);
     private String csrf;
+    private final Map<String,Long> deadlines=new HashMap<>();
+    private final Map<String,HttpCookie> identities=new HashMap<>();
+    private static final long LOCAL_SESSION_LIMIT=30L*24*60*60*1000;
     private boolean authenticated;
     private volatile boolean closed;
     private volatile HttpsURLConnection active;
@@ -79,6 +82,7 @@ final class FitPlaceClient {
                 throw new Failure("APIが要求を拒否しました: "+ec);
             }
             cookies.put(uri,con.getHeaderFields());
+            updateDeadlines();
             Object token=json.opt("csrf");
             if(token instanceof String&&((String)token).length()<=4096&&!((String)token).contains("\r")&&!((String)token).contains("\n"))
                 csrf=(String)token;
@@ -148,7 +152,66 @@ final class FitPlaceClient {
     void logout()throws IOException,JSONException{
         try{if(authenticated())request("POST","/account/logout",new JSONObject());}finally{clearSession();}
     }
-    private void clearSession(){authenticated=false;csrf=null;cookies.getCookieStore().removeAll();}
+    private static String key(HttpCookie c){return c.getName()+"|"+c.getDomain()+"|"+c.getPath();}
+    private void updateDeadlines(){
+        long now=System.currentTimeMillis();
+        Set<String> live=new HashSet<>();
+        for(HttpCookie c:cookies.getCookieStore().getCookies()){
+            String k=key(c);live.add(k);
+            if(identities.get(k)!=c||!deadlines.containsKey(k)){
+                long age=c.getMaxAge();
+                long span=age<0?LOCAL_SESSION_LIMIT:Math.min(age,LOCAL_SESSION_LIMIT/1000)*1000;
+                deadlines.put(k,now+span);identities.put(k,c);
+            }
+        }
+        deadlines.keySet().retainAll(live);identities.keySet().retainAll(live);
+    }
+    JSONObject exportSession()throws JSONException{
+        if(!authenticated())return null;
+        JSONArray array=new JSONArray();long now=System.currentTimeMillis();
+        for(HttpCookie c:cookies.getCookieStore().getCookies()){
+            long expiry=deadlines.getOrDefault(key(c),0L);
+            if(c.hasExpired()||expiry<=now)continue;
+            array.put(new JSONObject().put("name",c.getName()).put("value",c.getValue())
+                .put("domain",c.getDomain()).put("path",c.getPath()).put("secure",c.getSecure())
+                .put("httpOnly",c.isHttpOnly()).put("version",c.getVersion()).put("expires",expiry));
+        }
+        return array.length()==0?null:new JSONObject().put("cookies",array);
+    }
+    void restoreSession(JSONObject saved)throws JSONException{
+        clearSession();if(saved==null)return;
+        JSONArray rows=saved.getJSONArray("cookies");long now=System.currentTimeMillis();
+        if(rows.length()>64)throw new JSONException("cookie limit");
+        URI uri=URI.create(BASE);
+        for(int i=0;i<rows.length();i++){
+            JSONObject row=rows.getJSONObject(i);long expiry=row.getLong("expires");
+            if(expiry<=now||expiry-now>LOCAL_SESSION_LIMIT)continue;
+            HttpCookie c=new HttpCookie(row.getString("name"),row.getString("value"));
+            String domain=row.optString("domain","");
+            if(!domain.isEmpty()&&!HttpCookie.domainMatches(domain,uri.getHost())&&!domain.equalsIgnoreCase(uri.getHost()))continue;
+            if(!domain.isEmpty())c.setDomain(domain);
+            c.setPath(row.optString("path","/"));c.setSecure(row.optBoolean("secure"));
+            c.setHttpOnly(row.optBoolean("httpOnly"));c.setVersion(row.optInt("version",0));
+            c.setMaxAge(Math.max(1,(expiry-now+999)/1000));
+            cookies.getCookieStore().add(uri,c);deadlines.put(key(c),expiry);identities.put(key(c),c);
+        }
+    }
+    JSONObject resumeAndFetch()throws IOException,JSONException{
+        resetDiagnostics();
+        if(cookies.getCookieStore().getCookies().isEmpty())throw new Failure("ログインが必要です");
+        // Verify the server still recognizes the session; never extend server expiry or replay passwords.
+        JSONObject status=request("GET","/status",null);
+        if(status.optJSONObject("user")==null){clearSession();throw new Failure("セッション期限切れ。再ログインしてください");}
+        authenticated=true;return fetch();
+    }
+    boolean hasSessionCookies(){return !cookies.getCookieStore().getCookies().isEmpty();}
+    void resumeForLogout()throws IOException,JSONException{
+        resetDiagnostics();
+        if(!hasSessionCookies())return;
+        JSONObject status=request("GET","/status",null);
+        authenticated=status.optJSONObject("user")!=null;
+    }
+    private void clearSession(){authenticated=false;csrf=null;cookies.getCookieStore().removeAll();deadlines.clear();identities.clear();}
     void close(){closed=true;HttpsURLConnection c=active;if(c!=null)c.disconnect();clearSession();}
     static JSONObject parseCongestion(JSONObject response)throws JSONException,Failure{
         JSONObject data=response.optJSONObject("data");
