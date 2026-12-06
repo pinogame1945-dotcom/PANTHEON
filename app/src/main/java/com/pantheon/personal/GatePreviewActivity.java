@@ -27,6 +27,15 @@ public final class GatePreviewActivity extends Activity {
     private final java.util.concurrent.atomic.AtomicInteger localHits = new java.util.concurrent.atomic.AtomicInteger();
     private final java.util.concurrent.atomic.AtomicInteger localMisses = new java.util.concurrent.atomic.AtomicInteger();
     private final java.util.concurrent.atomic.AtomicInteger blockedRequests = new java.util.concurrent.atomic.AtomicInteger();
+    private final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
+    private final StringBuilder matrix=new StringBuilder();
+    private final Map<String,Integer> missingNames=new TreeMap<>();
+    private final Map<String,Integer> pageErrors=new TreeMap<>();
+    private final String[] testRoutes={"/","/auth/login/","/favorite-studio/"};
+    private String inventory="未取得";
+    private boolean runningSuite;
+    private int suiteStep, pageStarts, pageFinishes, pageProgress;
+    private Button suiteButton;
     private int consoleErrors;
     private int fontWarnings;
     private boolean staticMode;
@@ -60,6 +69,7 @@ public final class GatePreviewActivity extends Activity {
             if(!suffixSet){WebView.setDataDirectorySuffix("gate_preview");suffixSet=true;}
             ApplicationInfo info=getPackageManager().getApplicationInfo("jp.fitplace.app",0);
             apk=new ZipFile(info.sourceDir);
+            inventory=inventory(info);
             if(apk.getEntry(PREFIX+"index.html")==null)throw new IOException("missing web assets");
             ServiceWorkerController.getInstance().getServiceWorkerWebSettings().setBlockNetworkLoads(true);
             web=new WebView(this);web.setSaveEnabled(false);
@@ -85,14 +95,21 @@ public final class GatePreviewActivity extends Activity {
                     return asset(r.getUrl());
                 }
                 @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){
+                    pageStarts++;
                     if(!local(Uri.parse(url)))v.stopLoading();
+                }
+                @Override public void onPageFinished(WebView v,String url){pageFinishes++;}
+                @Override public void onReceivedHttpError(WebView v,WebResourceRequest req,WebResourceResponse resp){
+                    increment(pageErrors,(req.isForMainFrame()?"main":"asset")+" HTTP "+resp.getStatusCode());
                 }
                 @Override public void onReceivedSslError(WebView v,SslErrorHandler h,android.net.http.SslError e){h.cancel();}
                 @Override public void onReceivedError(WebView v,WebResourceRequest r,WebResourceError e){
+                    increment(pageErrors,(r.isForMainFrame()?"main":"asset")+" WebView "+e.getErrorCode());
                     if(r.isForMainFrame())status.setText("描画失敗・ネットワークは無効");
                 }
             });
             web.setWebChromeClient(new WebChromeClient(){
+                @Override public void onProgressChanged(WebView v,int progress){pageProgress=progress;}
                 @Override public boolean onConsoleMessage(ConsoleMessage message){
                     if(message.messageLevel()==ConsoleMessage.MessageLevel.ERROR){
                         consoleErrors++;
@@ -114,6 +131,10 @@ public final class GatePreviewActivity extends Activity {
                             increment(errorKinds,kind);
                             if(!kind.startsWith("CSP")){
                                 String detail=errorDetail(m);
+                                if(m.contains("cannot read properties of undefined"))detail+=" / undefined";
+                                else if(m.contains("cannot read properties of null"))detail+=" / null";
+                                else if(m.contains("is not a function"))detail+=" / not a function";
+                                else if(m.contains("is not defined"))detail+=" / not defined";
                                 Uri source=Uri.parse(message.sourceId()==null?"":message.sourceId());
                                 String name=source.getLastPathSegment();
                                 if(local(source)&&name!=null&&name.matches("[A-Za-z0-9_-]{1,80}\\.(js|mjs)"))
@@ -129,33 +150,29 @@ public final class GatePreviewActivity extends Activity {
             });
             Button diagnostics=new Button(this);
             diagnostics.setText("描画診断");
-            diagnostics.setOnClickListener(v->new android.app.AlertDialog.Builder(this)
-                .setTitle("GATE オフライン診断")
-                .setMessage("ローカル読込成功: "+localHits.get()+"\nローカル未発見: "+localMisses.get()
-                    +"\n遮断リクエスト: "+blockedRequests.get()+"\n非フォントエラー: "+(consoleErrors-fontWarnings)+"\nフォント制限: "+fontWarnings
-                    +"\n直近分類: "+lastErrorType+"\n\nJS分類（累積）:\n"+summary(errorKinds)+"\nJS詳細（分類・ローカル位置のみ）:\n"+summary(jsLocations)+"\n未発見の種類:\n"+summary(missingKinds)+"\n外部通信は禁止のままです。")
-                .setPositiveButton("閉じる",null).show());
+            diagnostics.setOnClickListener(v->showReport());
+            suiteButton=new Button(this);
+            suiteButton.setText("一括診断（6条件）");
+            suiteButton.setOnClickListener(v->{if(runningSuite)stopSuite();else startSuite();});
+            root.addView(suiteButton,new LinearLayout.LayoutParams(-1,dp(44)));
             root.addView(diagnostics,new LinearLayout.LayoutParams(-1,dp(44)));
             Button mode=new Button(this);
             mode.setText("静的HTML表示に切替");
             mode.setOnClickListener(v->{
+                if(runningSuite)stopSuite();
                 String url=web.getUrl();
                 staticMode=!staticMode;
                 web.stopLoading();
                 web.getSettings().setJavaScriptEnabled(!staticMode);
                 mode.setText(staticMode?"JavaScript表示に切替":"静的HTML表示に切替");
-                localHits.set(0);localMisses.set(0);blockedRequests.set(0);
-                consoleErrors=0;fontWarnings=0;lastErrorType="なし";
-                synchronized(errorKinds){errorKinds.clear();}
-                synchronized(missingKinds){missingKinds.clear();}
-                synchronized(jsLocations){jsLocations.clear();}
+                resetCounters();
                 web.loadUrl(url!=null&&local(Uri.parse(url))?url:ORIGIN+"/");
             });
             root.addView(mode,new LinearLayout.LayoutParams(-1,dp(44)));
             LinearLayout routes=new LinearLayout(this);
             for(String[] pair:new String[][]{{"ホーム","/"},{"ログイン","/auth/login/"},{"店舗","/favorite-studio/"}}){
                 Button b=new Button(this);b.setText(pair[0]);
-                String path=pair[1];b.setOnClickListener(v->web.loadUrl(ORIGIN+path));
+                String path=pair[1];b.setOnClickListener(v->{if(runningSuite)stopSuite();resetCounters();web.loadUrl(ORIGIN+path);});
                 routes.addView(b,new LinearLayout.LayoutParams(0,dp(48),1));
             }
             root.addView(routes);
@@ -178,7 +195,11 @@ public final class GatePreviewActivity extends Activity {
         try {
             ZipEntry e=apk.getEntry(PREFIX+name);
             if(e==null&&!name.contains("."))e=apk.getEntry(PREFIX+name+"/index.html");
-            if(e==null||e.isDirectory()||e.getSize()<0||e.getSize()>16L*1024*1024){localMisses.incrementAndGet();increment(missingKinds,assetKind(name));return denied();}
+            if(e==null||e.isDirectory()||e.getSize()<0||e.getSize()>16L*1024*1024){localMisses.incrementAndGet();increment(missingKinds,assetKind(name));
+                if(name.matches("[A-Za-z0-9_./-]{1,160}")&&name.contains(".")){
+                    synchronized(missingNames){if(missingNames.size()<24||missingNames.containsKey(name))increment(missingNames,name);}
+                }
+                return denied();}
             localHits.incrementAndGet();
             String mime=mime(e.getName());
             Map<String,String> headers=new HashMap<>();
@@ -188,6 +209,84 @@ public final class GatePreviewActivity extends Activity {
             return new WebResourceResponse(mime,mime.startsWith("text/")||mime.contains("javascript")||mime.contains("json")?"UTF-8":null,
                     200,"OK",headers,apk.getInputStream(e));
         }catch(Exception e){return denied();}
+    }
+    private String inventory(ApplicationInfo info){
+        StringBuilder b=new StringBuilder();
+        try{
+            android.content.pm.PackageInfo pi=getPackageManager().getPackageInfo(info.packageName,0);
+            b.append("FIT PLACE version: ").append(pi.versionName).append(" / ").append(pi.getLongVersionCode()).append("\n");
+            android.content.pm.PackageInfo w=WebView.getCurrentWebViewPackage();
+            b.append("Android API: ").append(Build.VERSION.SDK_INT).append(" / WebView: ").append(w==null?"不明":w.versionName).append("\n");
+            b.append("split APK: ").append(info.splitSourceDirs==null?0:info.splitSourceDirs.length).append("\n");
+            int html=0,js=0,css=0,total=0;long bytes=0;
+            ArrayList<String> builds=new ArrayList<>();
+            Enumeration<? extends ZipEntry> entries=apk.entries();
+            while(entries.hasMoreElements()){
+                ZipEntry e=entries.nextElement();String n=e.getName();
+                if(!n.startsWith(PREFIX)||e.isDirectory())continue;
+                total++;bytes+=Math.max(0,e.getSize());
+                if(n.endsWith(".html"))html++;
+                else if(n.endsWith(".js")||n.endsWith(".mjs"))js++;
+                else if(n.endsWith(".css"))css++;
+                if(n.matches("assets/public/_nuxt/builds/meta/[A-Fa-f0-9-]{1,80}\\.json")&&builds.size()<10)
+                    builds.add(n.substring(n.lastIndexOf('/')+1));
+            }
+            Collections.sort(builds);
+            b.append("Web資産: ").append(total).append(" / ").append(bytes).append(" bytes; HTML ").append(html).append(" JS ").append(js).append(" CSS ").append(css).append("\n");
+            b.append("Nuxt build meta: ").append(builds).append("\n");
+            for(String route:testRoutes)b.append(route).append(": ").append(apk.getEntry(PREFIX+route.substring(1)+"index.html")!=null?"存在":"なし").append("\n");
+        }catch(Exception e){b.append("資産調査: ").append(e.getClass().getSimpleName()).append("\n");}
+        return b.toString();
+    }
+    private void resetCounters(){
+        localHits.set(0);localMisses.set(0);blockedRequests.set(0);
+        consoleErrors=0;fontWarnings=0;pageStarts=0;pageFinishes=0;pageProgress=0;lastErrorType="なし";
+        for(Map<String,Integer> map:Arrays.asList(errorKinds,missingKinds,jsLocations,missingNames,pageErrors))
+            synchronized(map){map.clear();}
+    }
+    private String snapshot(){
+        return "モード: "+(staticMode?"静的HTML":"JavaScript")+"\n"
+            +"読込成功: "+localHits.get()+" / 未発見: "+localMisses.get()+" / 遮断: "+blockedRequests.get()+"\n"
+            +"ページ開始: "+pageStarts+" / 完了: "+pageFinishes+" / 進捗: "+pageProgress+"% / contentHeight: "+(web==null?0:web.getContentHeight())+"\n"
+            +"非フォントエラー: "+(consoleErrors-fontWarnings)+" / フォント: "+fontWarnings+"\n"
+            +"JS分類:\n"+summary(errorKinds)+"\nJS詳細:\n"+summary(jsLocations)
+            +"\n未発見種類:\n"+summary(missingKinds)+"\n未発見ローカル資産:\n"+summary(missingNames)
+            +"\nWebView/HTTPエラー:\n"+summary(pageErrors)+"\n";
+    }
+    private void showReport(){
+        String report="GATE オフライン診断 v0.35.5\n"+inventory+"\n現在の表示\n"+snapshot()
+            +"\n一括診断（各条件5秒観測・遅延イベント混入の可能性あり）\n"+(matrix.length()==0?"未実行":matrix.toString())
+            +"\n外部通信禁止・認証未実装・生のコンソールログや外部URLは収集しません。";
+        new android.app.AlertDialog.Builder(this).setTitle("GATE 診断レポート").setMessage(report)
+            .setNeutralButton("コピー",(d,w)->{
+                android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("GATE診断",report));
+                Toast.makeText(this,"診断レポートをコピー",Toast.LENGTH_SHORT).show();
+            }).setPositiveButton("閉じる",null).show();
+    }
+    private void startSuite(){
+        matrix.setLength(0);suiteStep=0;runningSuite=true;suiteButton.setText("一括診断を中止");runStep();
+    }
+    private void runStep(){
+        if(!runningSuite||web==null)return;
+        if(suiteStep>=testRoutes.length*2){stopSuite();showReport();return;}
+        web.stopLoading();
+        resetCounters();
+        staticMode=suiteStep>=testRoutes.length;
+        web.getSettings().setJavaScriptEnabled(!staticMode);
+        final String route=testRoutes[suiteStep%testRoutes.length];
+        status.setText("一括診断 "+(suiteStep+1)+"/6 · "+(staticMode?"静的HTML":"JavaScript")+" · "+route);
+        web.loadUrl(ORIGIN+route);
+        handler.postDelayed(()->{
+            if(!runningSuite||web==null)return;
+            matrix.append("=== ").append(route).append(" ===\n").append(snapshot()).append("\n");
+            suiteStep++;runStep();
+        },5000);
+    }
+    private void stopSuite(){
+        runningSuite=false;handler.removeCallbacksAndMessages(null);
+        if(suiteButton!=null)suiteButton.setText("一括診断（6条件）");
+        status.setText("オフライン描画専用・ログイン情報を入力しないでください");
     }
     private static void increment(Map<String,Integer> map,String key){
         synchronized(map){map.put(key,map.getOrDefault(key,0)+1);}
@@ -243,7 +342,9 @@ public final class GatePreviewActivity extends Activity {
         return new WebResourceResponse("text/plain","UTF-8",403,"Blocked",
                 Collections.singletonMap("Cache-Control","no-store"),new ByteArrayInputStream(new byte[0]));
     }
+    @Override protected void onPause(){if(runningSuite)stopSuite();super.onPause();}
     @Override protected void onDestroy(){
+        handler.removeCallbacksAndMessages(null);runningSuite=false;
         if(web!=null){
             web.stopLoading();
             if(web.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)web.getParent()).removeView(web);
