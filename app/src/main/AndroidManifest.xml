@@ -31,6 +31,7 @@
         <service android:name=".InboxJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
         <activity android:name=".MonitorActivity" android:exported="false"/>
         <activity android:name=".ChronosActivity" android:exported="false"/>
+        <activity android:name=".GateActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
         <activity android:name=".AtlasActivity" android:exported="false"/>
         <activity android:name=".MemoriaActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
         <activity android:name=".MimirActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
