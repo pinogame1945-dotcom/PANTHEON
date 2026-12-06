@@ -23,29 +23,41 @@ final class InboxSync {
         int count=0;
         Exception problem=null;
         boolean unknownRejected=false;
-        for(M message:deliveries){
+        for(M message:deliveries) {
             if(adapter.stopped())return count;
-            try{
+            try {
                 if(adapter.save(message))count++;
-            }catch(Exception e){
+            } catch(Exception e) {
                 String id=adapter.deliveryId(message);
-                if(id==null)unknownRejected=true;else blocked.add(id);
+                if(id==null)unknownRejected=true;
+                else blocked.add(id);
                 adapter.error("save",e);
                 problem=e;
             }
         }
-        for(R row:adapter.unnotified()){
+        for(R row:adapter.unnotified()) {
             if(adapter.stopped())return count;
             if(blocked.contains(adapter.rowId(row)))continue;
-            try{adapter.notify(row);}
-            catch(Exception e){adapter.error("notify",e);problem=e;}
+            try {
+                adapter.notify(row);
+            }
+            catch(Exception e) {
+                adapter.error("notify",e);
+                problem=e;
+            }
         }
-        if(!unknownRejected){
-            for(R row:adapter.unacked()){
+        if(!unknownRejected) {
+            for(R row:adapter.unacked()) {
                 if(adapter.stopped())return count;
                 if(blocked.contains(adapter.rowId(row)))continue;
-                try{adapter.ack(row);}
-                catch(Exception e){adapter.error("ack",e);problem=e;if(adapter.stopAck(e))break;}
+                try {
+                    adapter.ack(row);
+                }
+                catch(Exception e) {
+                    adapter.error("ack",e);
+                    problem=e;
+                    if(adapter.stopAck(e))break;
+                }
             }
         }
         if(problem!=null)throw problem;

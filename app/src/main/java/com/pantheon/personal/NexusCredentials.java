@@ -20,17 +20,26 @@ final class NexusCredentials {
     private final SharedPreferences musePrefs;
     static final class Tokens {
         final String api,sites;
-        Tokens(String api,String sites){this.api=api;this.sites=sites;}
+        Tokens(String api,String sites) {
+            this.api=api;
+            this.sites=sites;
+        }
     }
-    NexusCredentials(Context c){
+    NexusCredentials(Context c) {
         prefs=c.getApplicationContext().getSharedPreferences("nexus_credentials",Context.MODE_PRIVATE);
         musePrefs=c.getApplicationContext().getSharedPreferences("muse_credentials",Context.MODE_PRIVATE);
     }
-    boolean museConfigured(){return musePrefs.contains("ciphertext");}
-    boolean ready(String actor){return "muse".equals(actor)?museConfigured():configured();}
+    boolean museConfigured() {
+        return musePrefs.contains("ciphertext");
+    }
+    boolean ready(String actor) {
+        return "muse".equals(actor)?museConfigured():configured();
+    }
     synchronized void saveMuse(String token) throws Exception {
-        token=token.trim();if(!valid(token))throw new IllegalArgumentException("トークン不正");
-        Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.ENCRYPT_MODE,key(true));
+        token=token.trim();
+        if(!valid(token))throw new IllegalArgumentException("トークン不正");
+        Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.ENCRYPT_MODE,key(true));
         byte[] encrypted=cipher.doFinal(token.getBytes(StandardCharsets.UTF_8));
         String value=Base64.encodeToString(cipher.getIV(),Base64.NO_WRAP)+":"+Base64.encodeToString(encrypted,Base64.NO_WRAP);
         if(!musePrefs.edit().putString("ciphertext",value).commit())throw new IllegalStateException("保存失敗");
@@ -47,23 +56,30 @@ final class NexusCredentials {
         if(!valid(token))throw new IllegalStateException("認証情報不正");
         return new Tokens(token,null);
     }
-    boolean configured(){return prefs.contains("ciphertext");}
+    boolean configured() {
+        return prefs.contains("ciphertext");
+    }
     private SecretKey key(boolean create) throws Exception {
-        KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);
+        KeyStore ks=KeyStore.getInstance("AndroidKeyStore");
+        ks.load(null);
         if(ks.containsAlias(ALIAS))return (SecretKey)ks.getKey(ALIAS,null);
         if(!create)throw new IllegalStateException("Keystore key missing");
         KeyGenerator gen=KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore");
         gen.init(new KeyGenParameterSpec.Builder(ALIAS,KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT)
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setRandomizedEncryptionRequired(true).setKeySize(256).build());
+        .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+        .setRandomizedEncryptionRequired(true).setKeySize(256).build());
         return gen.generateKey();
     }
-    private static boolean valid(String s){return s!=null&&!s.isEmpty()&&s.length()<=16384&&s.matches("[\\x21-\\x7e]+");}
+    private static boolean valid(String s) {
+        return s!=null&&!s.isEmpty()&&s.length()<=16384&&s.matches("[\\x21-\\x7e]+");
+    }
     synchronized void save(String api,String sites) throws Exception {
-        api=api.trim();sites=sites.trim();
+        api=api.trim();
+        sites=sites.trim();
         if(!valid(api)||!valid(sites))throw new IllegalArgumentException("トークンを確認してください");
         JSONObject data=new JSONObject().put("api",api).put("sites",sites);
-        Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.ENCRYPT_MODE,key(true));
+        Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.ENCRYPT_MODE,key(true));
         byte[] encrypted=cipher.doFinal(data.toString().getBytes(StandardCharsets.UTF_8));
         String value=Base64.encodeToString(cipher.getIV(),Base64.NO_WRAP)+":"+Base64.encodeToString(encrypted,Base64.NO_WRAP);
         if(!prefs.edit().putString("ciphertext",value).commit())throw new IllegalStateException("保存失敗");
