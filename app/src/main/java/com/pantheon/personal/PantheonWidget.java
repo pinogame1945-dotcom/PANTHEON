@@ -118,7 +118,7 @@ public final class PantheonWidget extends AppWidgetProvider {
         try {
             JSONObject j=new JSONObject(json);
             JSONObject cur=j.getJSONObject("current");
-            int code=cur.optInt("weather_code",-1);
+            int code=JmaNowcast.displayCode(j,System.currentTimeMillis());
             boolean old=System.currentTimeMillis()-updated>3*60*60*1000L;
             v.setTextViewText(R.id.widget_temp,Weather.fmt(cur.optDouble("temperature_2m",Double.NaN),"°"));
             v.setTextViewText(R.id.widget_icon,icon(code,cur.optInt("is_day",1)==1));
