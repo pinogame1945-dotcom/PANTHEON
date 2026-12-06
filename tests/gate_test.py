@@ -22,9 +22,8 @@ for forbidden in ['addJavascriptInterface(', 'handler.proceed(',
     assert forbidden not in gate, forbidden
 print("GATE navigation, manifest and WebView configuration PASS")
 
-for required in ["FLAG_KEEP_SCREEN_ON", "setBuiltInZoomControls(true)", "attrs.screenBrightness=enabled?0.85f:normalBrightness", "if(focused)setFocused(false)", "GateApiActivity.class"]:
+for required in ["footer-button-qr", ".qr-container > img", "MAX_QR_CHECKS=48", "qrInFlight", "qrEpoch", "QR_CLEANUP", "location.origin", "qrSeen", "enterBrowser()", "exitBrowser()", "reloadQr()", "refreshCongestion()", "cover.setVisibility(View.GONE)", "GateStatsActivity.class", "getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE)"]:
     assert required in gate, required
-
-for required in ["footer-button-qr", ".qr-container > img", "MAX_QR_CHECKS = 48", "qrInFlight", "qrEpoch", "if(focused)setFocused(false)", "QR_CLEANUP", "location.origin", "qrSeen"]:
-    assert required in gate, required
-assert gate.count("evaluateJavascript(") == 3
+assert gate.count("evaluateJavascript(") == 2
+for forbidden in ["screenBrightness", "FLAG_KEEP_SCREEN_ON", "document.cookie", "localStorage", "toDataURL"]:
+    assert forbidden not in gate, forbidden
