@@ -59,6 +59,7 @@ public final class NexusActivity extends Activity {
         if(store.name("projects",project)==null){project=null;thread=null;}
         else if(store.name("threads",thread)==null)thread=null;
         build();
+        if(getIntent().getBooleanExtra("background_test",false))root.post(()->NexusBackgroundJob.show(this));
     }
     @Override protected void onSaveInstanceState(Bundle b){
         stashDraft();b.putString("project",project);b.putString("thread",thread);if(thread!=null)b.putString("draft",drafts.get(thread));super.onSaveInstanceState(b);
@@ -105,7 +106,7 @@ public final class NexusActivity extends Activity {
         root.requestFocus();render(true);
     }
     private void menu(View anchor){
-        if(project==null)PantheonMenu.show(anchor,base,white,new String[]{"ChatGPT認証設定","モガドール認証設定","回答を更新"},new String[]{"edit","edit","refresh"},i->{if(i==0)settings();else if(i==1)museSettings();else refresh();});
+        if(project==null)PantheonMenu.show(anchor,base,white,new String[]{"ChatGPT認証設定","モガドール認証設定","回答を更新","バックグラウンド試験"},new String[]{"edit","edit","refresh","refresh"},i->{if(i==0)settings();else if(i==1)museSettings();else if(i==2)refresh();else NexusBackgroundJob.show(this);});
         else PantheonMenu.show(anchor,base,white,new String[]{"名前を変更","削除","ChatGPT認証設定","モガドール認証設定","回答を更新"},new String[]{"edit","trash","edit","edit","refresh"},i->{if(i==0)rename();else if(i==1)confirmDelete(thread==null?"projects":"threads",thread==null?project:thread);else if(i==2)settings();else if(i==3)museSettings();else refresh();});
     }
     private void chooseMode(){
