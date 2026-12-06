@@ -76,19 +76,30 @@ final class RoutinePanel {
     private EditText field(LinearLayout l,String label,String value,int max,boolean multi){
         ui.space(l,12);add(l,text(label,13,true));EditText e=new EditText(a);e.setTextColor(InboxUi.WHITE);e.setBackground(ui.shape(0x20ffffff,12));e.setPadding(dp(12),dp(12),dp(12),dp(12));e.setSingleLine(!multi);if(multi)e.setMinLines(3);e.setText(value);e.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(max)});add(l,e);return e;
     }
-    private Spinner spinner(LinearLayout l,String label,String[] items,int selected){add(l,text(label,13,true));Spinner s=new Spinner(a);ArrayAdapter<String> adapter=new ArrayAdapter<>(a,android.R.layout.simple_spinner_item,items);adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);s.setAdapter(adapter);s.setSelection(selected);add(l,s);return s;}
+    private final class Choice {
+        final TextView view;final String[] items;int selected;Runnable changed=()->{};
+        Choice(LinearLayout l,String label,String[] items,int selected){
+            this.items=items;this.selected=selected;ui.space(l,12);add(l,text(label,13,true));
+            view=ui.button(items[selected]+"  ▾",()->{});view.setGravity(Gravity.CENTER_VERTICAL);
+            view.setOnClickListener(v->ui.menu(v,items,actions()));add(l,view);
+        }
+        Runnable[] actions(){Runnable[] actions=new Runnable[items.length];for(int j=0;j<items.length;j++){final int pos=j;actions[j]=()->{selected=pos;view.setText(items[pos]+"  ▾");changed.run();};}return actions;}
+        int getSelectedItemPosition(){return selected;}
+        void onChange(Runnable r){changed=r;r.run();}
+    }
+    private Choice spinner(LinearLayout l,String label,String[] items,int selected){return new Choice(l,label,items,selected);}
     private void edit(RoutineStore.Task old){
         InboxUi.Page page=ui.page(old==null?"定期タスク追加":"定期タスク編集",null,null);LinearLayout l=page.content;
         EditText name=field(l,"タスク名",old==null?"":old.name,256,false);
         EditText prompt=field(l,"依頼内容",old==null?"":old.prompt,8000,true);
-        Spinner actor=spinner(l,"担当AI",new String[]{"モガドール","ChatGPT"},old!=null&&"chatgpt".equals(old.actor)?1:0);
-        Spinner mode=spinner(l,"周期",new String[]{"毎日","毎週","分間隔"},old==null?0:"weekly".equals(old.mode)?1:"interval".equals(old.mode)?2:0);
+        Choice actor=spinner(l,"担当AI",new String[]{"モガドール","ChatGPT"},old!=null&&"chatgpt".equals(old.actor)?1:0);
+        Choice mode=spinner(l,"周期",new String[]{"毎日","毎週","分間隔"},old==null?0:"weekly".equals(old.mode)?1:"interval".equals(old.mode)?2:0);
         LinearLayout timeBox=col();add(l,timeBox);int minute=old==null?480:old.minute;
         EditText time=field(timeBox,"時刻（HH:mm、端末時刻）",String.format(Locale.ROOT,"%02d:%02d",minute/60,minute%60),5,false);
         LinearLayout dayBox=col();add(l,dayBox);add(dayBox,text("曜日",13,true));CheckBox[] days=new CheckBox[7];LinearLayout dayRow=new LinearLayout(a);add(dayBox,dayRow);
-        for(int i=0;i<7;i++){days[i]=new CheckBox(a);days[i].setText(DAYS[i]);days[i].setChecked(((old==null?1:old.days)&(1<<i))!=0);dayRow.addView(days[i],new LinearLayout.LayoutParams(0,-2,1));}
+        for(int i=0;i<7;i++){days[i]=new CheckBox(a);days[i].setText(DAYS[i]);days[i].setChecked(((old==null?1:old.days)&(1<<i))!=0);LinearLayout.LayoutParams dayLp=new LinearLayout.LayoutParams(0,-2,1);if(i>0)dayLp.leftMargin=dp(3);dayRow.addView(days[i],dayLp);}
         LinearLayout intervalBox=col();add(l,intervalBox);EditText interval=field(intervalBox,"間隔（15〜10080分）",Integer.toString(old==null?60:old.interval),5,false);interval.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        mode.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> p,View v,int pos,long id){timeBox.setVisibility(pos==2?View.GONE:View.VISIBLE);dayBox.setVisibility(pos==1?View.VISIBLE:View.GONE);intervalBox.setVisibility(pos==2?View.VISIBLE:View.GONE);}public void onNothingSelected(AdapterView<?> p){}});
+        mode.onChange(()->{int pos=mode.getSelectedItemPosition();timeBox.setVisibility(pos==2?View.GONE:View.VISIBLE);dayBox.setVisibility(pos==1?View.VISIBLE:View.GONE);intervalBox.setVisibility(pos==2?View.VISIBLE:View.GONE);});
         CheckBox enabled=new CheckBox(a);enabled.setText("定期実行を有効化");enabled.setChecked(old!=null&&old.enabled);add(l,enabled);
         CheckBox notify=new CheckBox(a);notify.setText("完了・失敗時に通知");notify.setChecked(old==null||old.notify);add(l,notify);
         add(l,text("停止・編集は今後の実行に反映します。送信済みの命令は取り消しません。",12,false));

@@ -1,7 +1,6 @@
 package com.pantheon.personal;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -115,10 +114,10 @@ public final class NexusActivity extends Activity {
         String[] values={NexusConversation.CHAT,NexusConversation.MUSE,NexusConversation.ARENA};
         String[] labels={"ChatGPT","モガドール","COLOSSEUM（両AIにこのスレッドの文脈を送信）"};
         int selected=Arrays.asList(values).indexOf(store.mode(id));
-        new AlertDialog.Builder(this).setTitle("会話モード").setSingleChoiceItems(labels,selected,(d,i)->{
-            try{store.setMode(id,values[i]);d.dismiss();updateStatus();}
-            catch(Exception e){d.dismiss();Toast.makeText(this,"処理中は変更できません",Toast.LENGTH_SHORT).show();}
-        }).setNegativeButton("閉じる",null).show();
+        PantheonDialog.choose(this,"会話モード",labels,selected,i->{
+            try{store.setMode(id,values[i]);updateStatus();}
+            catch(Exception e){Toast.makeText(this,"処理中は変更できません",Toast.LENGTH_SHORT).show();}
+        });
     }
     private void stopRelay(){
         if(thread==null)return;
@@ -128,8 +127,7 @@ public final class NexusActivity extends Activity {
     private void confirmDelete(String table,String id){
         String name=store.name(table,id);if(name==null)return;
         boolean isProject="projects".equals(table);
-        new AlertDialog.Builder(this).setTitle("削除しますか？").setMessage("「"+name+"」"+(isProject?"と配下の全スレッド":"")+"の端末内履歴を削除します。送信済みの依頼・サーバー側の記録は残ります。")
-        .setNegativeButton("キャンセル",null).setPositiveButton("削除",(d,w)->{
+        PantheonDialog.confirm(this,"削除しますか？","「"+name+"」"+(isProject?"と配下の全スレッド":"")+"の端末内履歴を削除します。送信済みの依頼・サーバー側の記録は残ります。","取消","削除",()->{
             if(busy){Toast.makeText(this,"通信中です。完了後に削除してください",Toast.LENGTH_SHORT).show();return;}
             try{
                 store.delete(table,id);
@@ -137,7 +135,7 @@ public final class NexusActivity extends Activity {
                 else if(!isProject&&id.equals(thread)){drafts.remove(id);input=null;thread=null;build();}
                 else{if(!isProject)drafts.remove(id);signature="";render(false);}
             }catch(Exception e){Toast.makeText(this,"削除できませんでした",Toast.LENGTH_SHORT).show();}
-        }).show();
+        });
     }
     private void create(){
         if(project==null)nameDialog("新規プロジェクト","",n->navigate(store.createProject(n),null));
@@ -147,43 +145,37 @@ public final class NexusActivity extends Activity {
         String table=thread==null?"projects":"threads",id=thread==null?project:thread;
         nameDialog("名前を変更",store.name(table,id),n->{stashDraft();store.rename(table,id,n);build();});
     }
+    private void styleField(EditText e){
+        e.setTextColor(white);e.setHintTextColor(muted);e.setBackground(shape(0x24ffffff,12));e.setPadding(dp(12),dp(12),dp(12),dp(12));
+    }
     private void nameDialog(String title,String initial,Consumer<String> action){
-        EditText e=new EditText(this);e.setSingleLine(true);e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(80)});e.setText(initial);e.setSelection(e.length());
-        LinearLayout f=col();f.setPadding(dp(20),dp(8),dp(20),0);add(f,e,-2);
-        AlertDialog d=new AlertDialog.Builder(this).setTitle(title).setView(f).setNegativeButton("閉じる",null).setPositiveButton("保存",null).create();
-        d.setOnShowListener(v->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
-            String n=e.getText().toString().trim();if(n.isEmpty()){e.setError("名前を入力してください");return;}
-            try{action.accept(n);d.dismiss();}catch(Exception ex){e.setError("保存できませんでした");}
-        }));d.show();
+        EditText e=new EditText(this);e.setSingleLine(true);e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(80)});e.setText(initial);e.setSelection(e.length());styleField(e);
+        LinearLayout f=col();add(f,text("名前",13,muted,true),-2);add(f,e,-2);
+        PantheonDialog.form(this,title,f,false,()->{
+            String n=e.getText().toString().trim();if(n.isEmpty()){e.setError("名前を入力してください");return false;}
+            try{action.accept(n);return true;}catch(Exception ex){e.setError("保存できませんでした");return false;}
+        });
     }
     private void settings(){
         if(destroyed||isFinishing())return;
-        LinearLayout form=col();form.setPadding(dp(20),dp(8),dp(20),dp(8));
-        TextView hint=new TextView(this);hint.setText("NEXUS APIトークンとSitesサービストークンを登録します。既存の値は表示しません。");add(form,hint,-2);
-        EditText api=secret("NEXUS API token"),sites=secret("Sites service token");add(form,api,-2);add(form,sites,-2);
-        AlertDialog dlg=new AlertDialog.Builder(this).setTitle("NEXUS 認証設定").setView(form).setNegativeButton("閉じる",null).setPositiveButton("保存",null).create();
-        dlg.setOnShowListener(v->{
-            if(dlg.getWindow()!=null)dlg.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-            dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
-                String a=api.getText().toString().trim(),s=sites.getText().toString().trim();
-                if(a.isEmpty()||s.isEmpty()){api.setError("両方のトークンを入力");return;}
-                try{credentials.save(a,s);api.setText("");sites.setText("");dlg.dismiss();signature="";render(false);refresh();}
-                catch(Exception e){api.setError("認証情報を保存できませんでした");}
-            });
-        });dlg.show();
+        LinearLayout form=col();add(form,text("NEXUS APIトークンとSitesサービストークンを登録します。既存の値は表示しません。",14,muted,false),-2);
+        EditText api=secret("NEXUS API token"),sites=secret("Sites service token");styleField(api);styleField(sites);
+        add(form,new View(this),12);add(form,api,-2);add(form,new View(this),10);add(form,sites,-2);
+        PantheonDialog.form(this,"NEXUS 認証設定",form,true,()->{
+            String a=api.getText().toString().trim(),s=sites.getText().toString().trim();
+            if(a.isEmpty()||s.isEmpty()){api.setError("両方のトークンを入力");return false;}
+            try{credentials.save(a,s);api.setText("");sites.setText("");signature="";render(false);refresh();return true;}
+            catch(Exception e){api.setError("認証情報を保存できませんでした");return false;}
+        });
     }
     private void museSettings(){
         if(destroyed||isFinishing())return;
-        LinearLayout form=col();form.setPadding(dp(20),dp(8),dp(20),dp(8));
-        TextView hint=new TextView(this);hint.setText("MUSE BRIDGEのPANTHEON用トークンを入力してください。Muse用トークンは不要です。");add(form,hint,-2);
-        EditText token=secret("PANTHEON用トークン");add(form,token,-2);
-        AlertDialog d=new AlertDialog.Builder(this).setTitle("モガドール認証設定").setView(form).setNegativeButton("閉じる",null).setPositiveButton("保存",null).create();
-        d.setOnShowListener(v->{if(d.getWindow()!=null)d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-            d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
-                try{credentials.saveMuse(token.getText().toString());token.setText("");d.dismiss();signature="";render(false);refresh();}
-                catch(Exception e){token.setError("トークンを確認してください");}
-            });
-        });d.show();
+        LinearLayout form=col();add(form,text("MUSE BRIDGEのPANTHEON用トークンを入力してください。Muse用トークンは不要です。",14,muted,false),-2);
+        EditText token=secret("PANTHEON用トークン");styleField(token);add(form,new View(this),12);add(form,token,-2);
+        PantheonDialog.form(this,"モガドール認証設定",form,true,()->{
+            try{credentials.saveMuse(token.getText().toString());token.setText("");signature="";render(false);refresh();return true;}
+            catch(Exception e){token.setError("トークンを確認してください");return false;}
+        });
     }
     private boolean ready(String actor){
         if(credentials.ready(actor))return true;

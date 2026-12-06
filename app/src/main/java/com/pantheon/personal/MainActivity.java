@@ -205,10 +205,10 @@ public class MainActivity extends Activity {
         if(stamp.equals(weatherSnapshot))return;weatherSnapshot=stamp;
         getWindow().setStatusBarColor(weatherTop());getWindow().setNavigationBarColor(weatherBase());shell.setBackgroundColor(weatherBase());
         weatherHeroHost.removeAllViews();weatherForecastHost.removeAllViews();weatherDetailHost.removeAllViews();
-        FrameLayout hero=new FrameLayout(this);add(weatherHeroHost,hero,335);hero.addView(new LivingLandscape(this,weather,dawn,weatherTop(),weatherBase()),new FrameLayout.LayoutParams(-1,-1));
+        FrameLayout hero=new FrameLayout(this);add(weatherHeroHost,hero,245);hero.addView(new LivingLandscape(this,weather,dawn,weatherTop(),weatherBase()),new FrameLayout.LayoutParams(-1,-1));
         LinearLayout head=column();head.setPadding(dp(24),dp(12),dp(24),dp(12));hero.addView(head,new FrameLayout.LayoutParams(-1,-1));
-        LinearLayout bar=PantheonHeader.create(this,"⌖  "+weather.place,white,()->{weatherPage=false;render();},"⋮",this::weatherMenu);add(head,bar,48);
-        space(head,20);add(head,txt(weather.temp(),82,white,false),-2);space(head,12);add(head,txt(weather.condition(),25,white,true),-2);space(head,18);add(head,txt(weather.highLow(),16,white,true),-2);space(head,7);add(head,txt("体感温度 "+Weather.fmt(weather.current("apparent_temperature"),"°"),16,white,true),-2);space(head,9);add(head,txt(weather.timeLabel(),12,muted,false),-2);
+        LinearLayout bar=PantheonHeader.create(this,"⌖  "+weather.place,white,()->{weatherPage=false;render();},"⋮",this::weatherMenu);add(head,bar,44);
+        space(head,8);add(head,txt(weather.temp(),54,white,false),-2);space(head,3);add(head,txt(weather.condition(),18,white,true),-2);space(head,5);add(head,txt(weather.highLow()+"  ·  体感 "+Weather.fmt(weather.current("apparent_temperature"),"°"),14,white,false),-2);space(head,6);add(head,txt(weather.timeLabel(),12,muted,false),-2);
         addHeroWarning(hero);
         LinearLayout originalBody=body;try{body=weatherForecastHost;
         if(weather.data==null){LinearLayout c=card(body);heading(c,weather.busy?"天気を取得中":"現在地の天気",weather.status);TextView b=txt("現在地を取得する",16,white,true);b.setGravity(Gravity.CENTER);add(c,b,48);clickable(b,0x22ffffff,16,()->weather.permission());}
@@ -394,7 +394,7 @@ public class MainActivity extends Activity {
         String text=w.active.isEmpty()?"警報未確認":"⚠ "+w.active.get(0)+(w.active.size()>1?"\n他"+(w.active.size()-1)+"件":"");
         TextView badge=txt(text,w.active.isEmpty()?11:14,w.active.isEmpty()?muted:warningColor(w.active.get(0)),true);
         badge.setGravity(Gravity.CENTER);badge.setPadding(dp(10),dp(8),dp(10),dp(8));
-        FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(dp(130),-2,Gravity.TOP|Gravity.RIGHT);lp.topMargin=dp(!weatherPage&&page==0&&module<0?80:178);lp.rightMargin=dp(24);hero.addView(badge,lp);
+        FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(dp(130),-2,Gravity.TOP|Gravity.RIGHT);lp.topMargin=dp(80);lp.rightMargin=dp(24);hero.addView(badge,lp);
         clickable(badge,0x800c1731,16,()->weatherPanel("気象警報・注意報",this::warningCard));badge.setContentDescription(text+" 詳細を開く");
     }
     private void pair(LinearLayout parent,String a,String av,String b,String bv){LinearLayout r=row();stat(r,av,a);stat(r,bv,b);add(parent,r,-2);space(parent,16);}

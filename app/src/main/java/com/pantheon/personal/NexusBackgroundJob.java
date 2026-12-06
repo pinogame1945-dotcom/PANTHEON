@@ -2,7 +2,6 @@ package com.pantheon.personal;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -50,10 +49,7 @@ public final class NexusBackgroundJob extends JobService {
             +"\n予約："+time(p.getLong("scheduled",0))+"\n送信開始："+time(p.getLong("sent",0))
             +"\n回答取得："+time(p.getLong("received",0))+"\n通知処理："+time(p.getLong("notified",0))
             +"\nジョブID："+p.getString("job","—")+"\n回答："+p.getString("answer","—")+"\n詳細："+p.getString("error","—");
-        AlertDialog.Builder d=new AlertDialog.Builder(a).setTitle("バックグラウンド試験").setMessage(message).setNegativeButton("閉じる",null);
-        if(!active)d.setPositiveButton("試験を予約",(dialog,which)->schedule(a));
-        else d.setNeutralButton("更新",(dialog,which)->show(a));
-        d.show();
+        PantheonDialog.infoAction(a,"バックグラウンド試験",message,active?"更新":"試験を予約",active?()->show(a):()->schedule(a));
     }
     private static void schedule(Activity a){
         if(!new NexusCredentials(a).configured()){Toast.makeText(a,"ChatGPT認証を先に設定してください",Toast.LENGTH_LONG).show();return;}

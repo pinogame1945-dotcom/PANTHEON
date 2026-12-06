@@ -1,7 +1,6 @@
 package com.pantheon.personal;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -96,11 +95,11 @@ public final class ClipboardActivity extends Activity {
         if(pinnedOnly){showMenu(anchor,new String[]{"新規メモ","取得方法について"},new String[]{"plus","info"},i->{if(i==0)editNote(-1,"","");else captureHelp();});return;}
         showMenu(anchor,new String[]{"現在のコピーを保存","履歴を一括削除","取得方法について"},new String[]{"copy","trash","info"},i->{
             if(i==0){getWindow().getDecorView().postDelayed(()->{if(isFinishing())return;boolean ok=store.capture(this,true);reload();feedback(getWindow(),ok?"保存しました":"取得できるテキストがありません");},200);}
-            else if(i==1)new AlertDialog.Builder(this).setTitle("履歴を削除").setMessage("メモは残ります。").setNegativeButton("キャンセル",null).setPositiveButton("削除",(d,w)->{store.clearHistory();reload();}).show();
+            else if(i==1)PantheonDialog.confirm(this,"履歴を削除","メモは残ります。","取消","削除",()->{store.clearHistory();reload();});
             else captureHelp();
         });
     }
-    private void captureHelp(){new AlertDialog.Builder(this).setTitle("取得方法").setMessage("PANTHEON表示中と、アプリに戻ったときの最新コピーを保存します。他のアプリにいる間の全コピーは取得できません。共有からも保存できます。履歴とメモは端末内に保存します。").setPositiveButton("閉じる",null).show();}
+    private void captureHelp(){PantheonDialog.info(this,"取得方法","PANTHEON表示中と、アプリに戻ったときの最新コピーを保存します。他のアプリにいる間の全コピーは取得できません。共有からも保存できます。履歴とメモは端末内に保存します。");}
     private void entryMenu(View anchor,ClipboardStore.Entry e){
         showMenu(anchor,new String[]{"コピー",e.note?"編集":"全文を表示",e.note?"メモを複製":"メモに保存","共有","削除"},new String[]{"copy",e.note?"edit":"info",e.note?"copy":"plus","external","trash"},i->{
             switch(i){
@@ -108,7 +107,7 @@ public final class ClipboardActivity extends Activity {
                 case 1:openEntry(e);break;
                 case 2:{String value=store.read(e.id,e.note);if(value!=null)editNote(-1,e.title,value);break;}
                 case 3:share(e);break;
-                case 4:new AlertDialog.Builder(this).setTitle(e.note?"メモを削除":"履歴を削除").setNegativeButton("キャンセル",null).setPositiveButton("削除",(d,w)->{store.delete(e.id,e.note);reload();}).show();break;
+                case 4:PantheonDialog.confirm(this,e.note?"メモを削除":"履歴を削除","","取消","削除",()->{store.delete(e.id,e.note);reload();});break;
             }
         });
     }
@@ -135,7 +134,7 @@ public final class ClipboardActivity extends Activity {
     private void editNote(long id,String originalTitle,String originalBody){
         Dialog d=new Dialog(this,android.R.style.Theme_Material_NoActionBar);LinearLayout root=col();root.setBackgroundColor(base);root.setFocusableInTouchMode(true);
         EditText title=field(originalTitle,"タイトル（任意）",true),content=field(originalBody,"本文",false);
-        Runnable close=()->{if(!title.getText().toString().equals(originalTitle)||!content.getText().toString().equals(originalBody)){new AlertDialog.Builder(this).setTitle("変更を破棄しますか？").setNegativeButton("戻る",null).setPositiveButton("破棄",(a,b)->d.dismiss()).show();}else d.dismiss();};
+        Runnable close=()->{if(!title.getText().toString().equals(originalTitle)||!content.getText().toString().equals(originalBody)){PantheonDialog.confirm(this,"変更を破棄しますか？","保存していない変更は失われます。","戻る","破棄",d::dismiss);}else d.dismiss();};
         LinearLayout bar=PantheonHeader.create(this,id<0?"新規メモ":"メモ編集",white,close,"保存",v->{
             try{long saved=store.saveNote(id,title.getText().toString(),content.getText().toString());if(saved<0){feedback(d.getWindow(),"タイトルまたは本文を入力してください");return;}d.dismiss();pinnedOnly=true;query="";limit=100;search.setText("");reload();feedback(getWindow(),"保存しました");}catch(RuntimeException ex){feedback(d.getWindow(),"保存できませんでした");}
         });bar.setPadding(dp(16),0,dp(16),0);add(root,bar,56);

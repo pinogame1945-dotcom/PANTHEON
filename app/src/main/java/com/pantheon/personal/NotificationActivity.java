@@ -1,7 +1,6 @@
 package com.pantheon.personal;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.Intent;
 import android.content.res.ColorStateList;
@@ -109,7 +108,7 @@ public final class NotificationActivity extends Activity {
     }
     private void menu(View anchor,String[] names,String[] icons,java.util.function.IntConsumer action){if(popup!=null)popup.dismiss();popup=PantheonMenu.show(anchor,base==0xff343054?0xff50436d:0xff253e6d,white,names,icons,action);popup.setOnDismissListener(()->popup=null);}
     private void mainMenu(View a){if(ongoingMode){menu(a,new String[]{"通知アクセス設定"},new String[]{"external"},i->settings());return;}menu(a,new String[]{"常駐通知",unreadOnly?"すべて表示":"未確認のみ表示","すべて確認済みにする","通知アクセス設定"},new String[]{"info","info","check","external"},i->{if(i==0){ongoingMode=true;updateHeader();reload();list.setSelection(0);}else if(i==1){unreadOnly=!unreadOnly;reload();}else if(i==2){store.markAll(pkg);reload();}else settings();});}
-    private void entryMenu(View a,NotificationStore.Entry e){if(e.id<0){menu(a,new String[]{"全文を表示","アプリを開く"},new String[]{"info","external"},i->{if(i==0)detail(e);else openApp(e.pkg);});return;}menu(a,new String[]{e.unread?"確認済みにする":"未確認に戻す","アプリを開く","通知バーから消去","履歴を削除"},new String[]{"check","external","trash","trash"},i->{switch(i){case 0:store.mark(e.id,!e.unread);reload();break;case 1:openApp(e.pkg);break;case 2:feedback(PantheonNotificationListener.dismiss(e.key,e.sourceTime)?"消去を要求しました":"現在の通知バーにはないか、消去できません");break;case 3:new AlertDialog.Builder(this).setTitle("履歴を削除").setMessage("通知バーの通知は消しません。").setNegativeButton("キャンセル",null).setPositiveButton("削除",(d,w)->{store.delete(e.id);reload();}).show();break;}});}
+    private void entryMenu(View a,NotificationStore.Entry e){if(e.id<0){menu(a,new String[]{"全文を表示","アプリを開く"},new String[]{"info","external"},i->{if(i==0)detail(e);else openApp(e.pkg);});return;}menu(a,new String[]{e.unread?"確認済みにする":"未確認に戻す","アプリを開く","通知バーから消去","履歴を削除"},new String[]{"check","external","trash","trash"},i->{switch(i){case 0:store.mark(e.id,!e.unread);reload();break;case 1:openApp(e.pkg);break;case 2:feedback(PantheonNotificationListener.dismiss(e.key,e.sourceTime)?"消去を要求しました":"現在の通知バーにはないか、消去できません");break;case 3:PantheonDialog.confirm(this,"履歴を削除","通知バーの通知は消しません。","取消","削除",()->{store.delete(e.id);reload();});break;}});}
     private void openApp(String pkg){try{Intent i=getPackageManager().getLaunchIntentForPackage(pkg);if(i!=null){startActivity(i);return;}}catch(RuntimeException ignored){}feedback("アプリを開けませんでした");}
     private void detail(NotificationStore.Entry e){
         NotificationStore.Entry full=e.id<0?e:store.read(e.id);if(full==null)return;if(e.id>=0){store.mark(e.id,false);reload();}

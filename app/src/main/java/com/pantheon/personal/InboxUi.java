@@ -38,8 +38,9 @@ final class InboxUi {
     void copy(String s){((android.content.ClipboardManager)a.getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("AI report",s));Toast.makeText(a,"コピーしました",Toast.LENGTH_SHORT).show();}
     final class Page {
         final Dialog dialog;final LinearLayout content;
-        Page(String title,String action,java.util.function.Consumer<View> onAction){
+        Page(String title,String action,java.util.function.Consumer<View> onAction,boolean secure){
             dialog=new Dialog(a,android.R.style.Theme_Material_NoActionBar);
+            if(secure&&dialog.getWindow()!=null)dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
             LinearLayout root=col();root.setBackgroundColor(base);
             LinearLayout head=col();head.setPadding(dp(12),dp(10),dp(12),dp(10));head.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{top,base}));
             add(head,PantheonHeader.create(a,title,WHITE,dialog::dismiss,action,onAction));add(root,head);
@@ -49,18 +50,10 @@ final class InboxUi {
         }
         void close(){dialog.dismiss();}
     }
-    Page page(String title,String action,java.util.function.Consumer<View> onAction){return new Page(title,action,onAction);}
-    void menu(View anchor,String[] labels,Runnable[] actions){
-        PopupWindow popup=new PopupWindow(a);LinearLayout l=col();l.setPadding(dp(8),dp(8),dp(8),dp(8));l.setBackground(shape(base,18));
-        for(int i=0;i<labels.length;i++){final Runnable action=actions[i];TextView b=button(labels[i],()->{popup.dismiss();action.run();});b.setGravity(Gravity.CENTER_VERTICAL);add(l,b);if(i+1<labels.length)space(l,3);}
-        popup.setContentView(l);popup.setWidth(dp(220));popup.setHeight(-2);popup.setBackgroundDrawable(shape(base,18));popup.setOutsideTouchable(true);popup.setFocusable(true);popup.setElevation(dp(10));popup.showAsDropDown(anchor,0,0,Gravity.END);
-    }
-    void confirm(String title,String message,Runnable yes){
-        Dialog d=new Dialog(a);LinearLayout l=col();l.setPadding(dp(20),dp(20),dp(20),dp(20));l.setBackground(shape(base,22));
-        add(l,text(title,20,WHITE,true));space(l,12);add(l,text(message,15,MUTED,false));space(l,18);
-        LinearLayout r=row();weight(r,button("取消",d::dismiss));weight(r,button("削除",()->{d.dismiss();yes.run();}));add(l,r);
-        d.setContentView(l);d.show();Window w=d.getWindow();if(w!=null){w.setBackgroundDrawableResource(android.R.color.transparent);w.setLayout(Math.min(a.getResources().getDisplayMetrics().widthPixels-dp(32),dp(420)),-2);}
-    }
+    Page page(String title,String action,java.util.function.Consumer<View> onAction){return new Page(title,action,onAction,false);}
+    Page page(String title,String action,java.util.function.Consumer<View> onAction,boolean secure){return new Page(title,action,onAction,secure);}
+    void menu(View anchor,String[] labels,Runnable[] actions){PantheonMenu.show(anchor,base,WHITE,labels,null,index->actions[index].run());}
+    void confirm(String title,String message,Runnable yes){PantheonDialog.confirm(this.a,title,message,"取消","削除",yes);}
     void fold(LinearLayout parent,String title,String value){
         LinearLayout c=card(parent);TextView body=text(value,13,MUTED,false);body.setTextIsSelectable(true);body.setVisibility(View.GONE);
         TextView toggle=text("▸  "+title,14,WHITE,true);toggle.setMinHeight(dp(36));toggle.setGravity(Gravity.CENTER_VERTICAL);
