@@ -216,9 +216,9 @@ final class WeatherScreen {
     }
     private void weatherMenu(View anchor) {
         menu(anchor,new String[]{
-            "天気を更新","気象警報・注意報","情報提供元"
+            "天気を更新","気象警報・注意報","情報提供元","降雨接近通知"
         },new String[]{
-            "refresh","warning","external"
+            "refresh","warning","external","warning"
         },i->{
             switch(i) {
                 case 0:refreshWeather();
@@ -226,6 +226,8 @@ final class WeatherScreen {
                 case 1:weatherPanel("気象警報・注意報",this::warningCard);
                 break;
                 case 2:weatherPanel("情報提供元",this::sourceCard);
+                break;
+                case 3:RainAlertJob.settings(activity,()->weather.refresh(true));
                 break;
             }
         });
