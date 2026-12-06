@@ -1,6 +1,6 @@
 # PANTHEON
 
-**Current version: v0.35.2** — Android personal dashboard and AI orchestration app.
+**Current version: v0.35.3** — Android personal dashboard and AI orchestration app.
 
 ## Current features
 
@@ -225,3 +225,7 @@ Build: JDK 17, Gradle 8.9, Android SDK 35, `gradle :app:assembleDebug`.
 - Permit same-origin Fetch requests to APK-local assets via CSP; external network loads and nonlocal requests remain blocked. No authentication or live API access.
 - Remove screenshot protection from the isolated offline preview only; real member QR screen retains protection. Add local load/miss, blocked-request and categorized JavaScript-error counters; no raw console messages, credentials or URL logging. Never enter credentials in the preview.
 - Device verification pending. A Nuxt 500 view can have additional causes, including missing build assets or native plugin dependencies.
+
+
+## v0.35.3 — GATE diagnostics detail
+- Offline preview aggregates CSP directive categories and missing asset types without recording raw URLs, console messages or credentials. Network and authentication restrictions remain unchanged. Device verification pending.
