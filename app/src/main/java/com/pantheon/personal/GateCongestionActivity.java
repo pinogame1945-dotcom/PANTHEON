@@ -31,7 +31,7 @@ public final class GateCongestionActivity extends Activity {
         addButton(body,"ユーザー補助の設定",()->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         addText(body,"設定で「GATE 混雑取得」を有効にし、ショートカットをユーザー補助ボタンに設定してください。Androidの警告と権限を確認の上で有効にしてください。",14);
         arm=addButton(body,"取得準備・公式アプリを開く",this::launch);
-        addText(body,"公式アプリで店舗1件の混雑状況を表示し、2分以内にユーザー補助ボタンを押してください。取得後は手動でGATEに戻ります。",14);
+        addText(body,"公式アプリのホームで混雑状況を表示し、2分以内にユーザー補助ボタンを押してください。取得後は手動でGATEに戻ります。",14);
         addButton(body,"取得準備を取り消す",()->{
             GateCongestionService.armedAt=-1;
             GateCongestionService.prefs(this).edit().putString("last_status","取得準備取消").apply();refresh();
@@ -85,6 +85,18 @@ public final class GateCongestionActivity extends Activity {
         if(data==null){latest.setText("未取得");return;}
         try{
             JSONObject j=new JSONObject(data);
+            if(j.optJSONArray("stores")!=null){
+                org.json.JSONArray rows=j.getJSONArray("stores");
+                StringBuilder b=new StringBuilder();
+                for(int i=0;i<rows.length();i++){
+                    JSONObject row=rows.getJSONObject(i);
+                    b.append(row.getString("store")).append("\n人数: ").append(row.getInt("count")).append("人（候補）")
+                        .append("\n混雑度: ").append(row.getString("condition"))
+                        .append("\n公式表示時刻: ").append(row.isNull("displayed_update_time")?"不明":row.getString("displayed_update_time")).append("\n\n");
+                }
+                b.append("取得時刻: ").append(DateFormat.getDateTimeInstance().format(new Date(j.getLong("captured_at_ms"))));
+                latest.setText(b.toString());return;
+            }
             latest.setText("店舗: "+(j.isNull("store")?"不明":j.getString("store"))
                 +"\n混雑度: "+j.getString("condition")
                 +"\n人数: "+(j.isNull("count")?"不明":j.getInt("count")+"人（候補）")
