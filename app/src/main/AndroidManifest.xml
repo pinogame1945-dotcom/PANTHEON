@@ -32,6 +32,7 @@
         <activity android:name=".MonitorActivity" android:exported="false"/>
         <activity android:name=".ChronosActivity" android:exported="false"/>
         <activity android:name=".GatePreviewActivity" android:exported="false" android:process=":gatepreview" android:windowSoftInputMode="adjustResize"/>
+        <activity android:name=".GateApiActivity" android:exported="false" android:process=":gateapi" android:windowSoftInputMode="adjustResize"/>
         <activity android:name=".GateCongestionActivity" android:exported="false"/>
         <service android:name=".GateCongestionService" android:label="GATE 混雑取得"
             android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
