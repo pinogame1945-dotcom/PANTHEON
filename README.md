@@ -181,3 +181,6 @@ Build: JDK 17, Gradle 8.9, Android SDK 35, `gradle :app:assembleDebug`.
 ### v0.28.0 — CHRONOS
 - 端末内の一日タイムライン。使用状況アクセス＋明示的な開始操作でアプリ前面化/離脱、画面点灯/消灯、ロック画面表示/解除を保存。15分を目安にJobSchedulerで照会、重複排除、30日保存。Androidの取得可能期間・省電力制約により欠落しうる。
 - 既存の通知履歴（アプリ名と時刻だけ）、端末記録の充電状態変化を参照し統合。日付・種別フィルター・件数・消去・停止。外部送信なし、通知本文や入力内容は保存しない。
+
+### v0.29.0 — ATLAS experiment
+- Google Play services passive location subscription (30s minimum delivery interval), last-location cache lookup via periodic job (15min nominal), activity transition subscription. No active location request or foreground service. Explicit opt-in; background location and activity permissions required. Registration retry and boot/update recovery, stop/unsubscribe, local 30-day storage, source-separated dedup and cross-source counts. Receipt and measurement times are separate; motion measurement time reconstructed from elapsed realtime. Cache accepts up to 24h old fixes. No Timeline API or transmission of ATLAS records. CHRONOS integration deferred pending device results.

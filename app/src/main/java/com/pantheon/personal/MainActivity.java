@@ -313,6 +313,7 @@ public class MainActivity extends Activity {
         notificationModule(body);
         monitorModule(body);
         chronosModule(body);
+        atlasModule(body);
         nexusModule(body);
         inboxModule(body);
     }
@@ -354,6 +355,20 @@ public class MainActivity extends Activity {
             android.content.Intent i=new android.content.Intent(this,InboxActivity.class);
             i.putExtra("dawn",dawn);
             startActivity(i);
+        });
+    }
+    private void atlasModule(LinearLayout parent) {
+        LinearLayout c=card(parent),r=row();
+        TextView icon=txt("AT",19,0xffa5e8d3,true);
+        icon.setGravity(Gravity.CENTER);icon.setBackground(rounded(0x18ffffff,16));
+        r.addView(icon,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        LinearLayout words=column();words.setPadding(dp(14),0,dp(4),0);
+        add(words,txt("ATLAS",18,white,true),-2);space(words,5);
+        add(words,txt("受動測位・移動状態の実験",12,muted,false),-2);
+        weight(r,words);r.addView(txt("›",27,muted,false));add(c,r,-2);
+        clickable(c,0x25000000,24,()->{
+            android.content.Intent i=new android.content.Intent(this,AtlasActivity.class);
+            i.putExtra("dawn",dawn);startActivity(i);
         });
     }
     private void chronosModule(LinearLayout parent) {
@@ -438,6 +453,7 @@ public class MainActivity extends Activity {
         notificationModule(body);
         monitorModule(body);
         chronosModule(body);
+        atlasModule(body);
         nexusModule(body);
         inboxModule(body);
     }

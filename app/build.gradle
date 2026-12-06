@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
     namespace 'com.pantheon.personal'
     compileSdk 35
-    defaultConfig { applicationId 'com.pantheon.personal'; minSdk 26; targetSdk 34; versionCode 38; versionName '0.28.0' }
+    defaultConfig { applicationId 'com.pantheon.personal'; minSdk 26; targetSdk 34; versionCode 39; versionName '0.29.0' }
     signingConfigs {
         debug {
             def stableKey = System.getenv('PANTHEON_KEYSTORE_PATH')
@@ -17,3 +17,5 @@ android {
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
+
+dependencies { implementation 'com.google.android.gms:play-services-location:21.4.0' }
