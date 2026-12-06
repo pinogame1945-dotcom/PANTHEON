@@ -30,6 +30,45 @@ public final class GateActivity extends Activity {
     private LinearLayout tabs;
     private android.widget.Button focus;
     private float normalBrightness;
+    private boolean foreground, autoOpen=true, clicked;
+    private int probeGeneration, attempts;
+    private final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
+    // Only inspect public DOM structure. Never read QR contents, credentials or storage.
+    private static final String CARD_PROBE = """
+        (function(allowClick) {
+          if (location.origin !== 'https://mypage.fitplace.jp' || location.pathname !== '/') return 'outside';
+          const visible = e => !!e && e.getClientRects().length > 0 &&
+            getComputedStyle(e).visibility === 'visible' && getComputedStyle(e).display !== 'none';
+          const modals = Array.from(document.querySelectorAll('.m_modal')).filter(visible);
+          const card = modals.find(m => visible(m.querySelector('.qr-container > img')));
+          const styleId = 'pantheon-card-presentation';
+          let style = document.getElementById(styleId);
+          if (card) {
+            if (!style) {
+              style = document.createElement('style');
+              style.id = styleId;
+              style.textContent = 'header.header:not(:has(.m_modal)),nav.bottom-navigation:not(:has(.m_modal)){visibility:hidden!important;}';
+              document.head.appendChild(style);
+            }
+            return 'card';
+          }
+          if (style) style.remove();
+          if (modals.length) return 'other-modal';
+          if (allowClick) {
+            const button = document.querySelector('button[data-testid="footer-button-qr"]');
+            if (visible(button) && !button.disabled && button.getAttribute('aria-disabled') !== 'true') {
+              button.click();
+              return 'clicked';
+            }
+          }
+          return 'waiting';
+        })
+        """;
+    private static final String CLEAR_PRESENTATION = """
+        (function(){if(location.origin==='https://mypage.fitplace.jp'){
+          const s=document.getElementById('pantheon-card-presentation');if(s)s.remove();
+        }})()
+        """;
 
     static boolean allowed(Uri uri) {
         return uri != null && "https".equalsIgnoreCase(uri.getScheme())
@@ -58,8 +97,8 @@ public final class GateActivity extends Activity {
         tabs.addView(api, new LinearLayout.LayoutParams(0, dp(48), 1));
         root.addView(tabs);
         focus = new android.widget.Button(this);
-        focus.setText("会員証に集中表示");
-        focus.setOnClickListener(v -> setFocused(!focused));
+        focus.setText("会員証を表示");
+        focus.setOnClickListener(v -> { if(focused) stopCardMode(); else openCard(); });
         root.addView(focus, new LinearLayout.LayoutParams(-1, dp(44)));
         status = new TextView(this);
         status.setTextColor(0xffd2d9ec);
@@ -101,11 +140,16 @@ public final class GateActivity extends Activity {
                     blocked();
                     return;
                 }
+                cancelProbe();
+                if(focused)setFocused(false);
                 failed = false;
                 status.setText("FIT PLACE 公式マイページ · 読み込み中");
             }
             @Override public void onPageFinished(WebView view, String url) {
-                if (!failed && allowed(Uri.parse(url))) status.setText("FIT PLACE 公式マイページ");
+                if (!failed && allowed(Uri.parse(url))) {
+                    status.setText("FIT PLACE 公式マイページ");
+                    if(autoOpen && foreground && isCardHome()) startProbe();
+                }
                 CookieManager.getInstance().flush();
             }
             @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
@@ -132,22 +176,74 @@ public final class GateActivity extends Activity {
         web.loadUrl(HOME);
     }
 
-    /** Keep the live official member page intact: no QR capture, persistence or DOM rewriting. */
+    private boolean isCardHome(){
+        if(web==null||web.getUrl()==null)return false;
+        Uri uri=Uri.parse(web.getUrl());
+        return allowed(uri)&&"/".equals(uri.getPath());
+    }
+    private void openCard(){
+        autoOpen=true;
+        if(isCardHome()&&!failed)startProbe();
+        else web.loadUrl(HOME);
+    }
+    private void cancelProbe(){
+        probeGeneration++;
+        handler.removeCallbacksAndMessages(null);
+    }
+    private void startProbe(){
+        cancelProbe();clicked=false;attempts=0;
+        int generation=probeGeneration;
+        probe(generation);
+    }
+    private void probe(int generation){
+        if(generation!=probeGeneration||!foreground||failed||!isCardHome())return;
+        final boolean allowClick=autoOpen&&!clicked&&!focused;
+        web.evaluateJavascript(CARD_PROBE+"("+allowClick+")", result->{
+            if(generation!=probeGeneration||!foreground||web==null)return;
+            if("\"card\"".equals(result)){
+                autoOpen=false;
+                if(!focused)setFocused(true);
+                status.setText("公式会員証 · 表示中");
+            }else if(focused){
+                autoOpen=false;setFocused(false);cancelProbe();
+                status.setText("FIT PLACE 公式マイページ");return;
+            }else if("\"clicked\"".equals(result)){
+                clicked=true;
+                status.setText("公式会員証 · 読み込み中");
+            }else if("\"other-modal\"".equals(result)||"\"outside\"".equals(result)){
+                autoOpen=false;cancelProbe();
+                status.setText("公式画面をご確認ください");return;
+            }
+            if(!focused&&++attempts>=24){
+                autoOpen=false;cancelProbe();
+                status.setText("会員証を自動表示できませんでした。ログイン後、会員証を表示してください。");return;
+            }
+            handler.postDelayed(()->probe(generation),500);
+        });
+    }
+    private void stopCardMode(){
+        autoOpen=false;cancelProbe();
+        if(isCardHome())web.evaluateJavascript(CLEAR_PRESENTATION,null);
+        if(focused)setFocused(false);
+        status.setText("FIT PLACE 公式マイページ");
+    }
+    /** Keep the official modal, including all warnings, expiry and refresh controls, intact. */
     private void setFocused(boolean enabled) {
         focused=enabled;
         tabs.setVisibility(enabled?View.GONE:View.VISIBLE);
-        focus.setText(enabled?"通常表示に戻す":"会員証に集中表示");
+        focus.setText(enabled?"通常表示に戻す":"会員証を表示");
         WindowManager.LayoutParams attrs=getWindow().getAttributes();
         attrs.screenBrightness=enabled?0.85f:normalBrightness;
         getWindow().setAttributes(attrs);
         if(enabled){
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            Toast.makeText(this,"公式会員証を表示し、必要ならピンチで拡大してください",Toast.LENGTH_SHORT).show();
+
         }else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
     private int dp(float value) { return PantheonHeader.dp(this, value); }
     private void blocked() {
         failed = true;
+        stopCardMode();
         status.setText("別サイトへの遷移を停止しました。必要ならメニューからブラウザで開いてください。");
     }
     private void showError() {
@@ -164,10 +260,11 @@ public final class GateActivity extends Activity {
         popup.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
                 case 1:
+                    stopCardMode();autoOpen=true;
                     if (allowed(Uri.parse(web.getUrl() == null ? "" : web.getUrl()))) web.reload();
                     else web.loadUrl(HOME);
                     return true;
-                case 2: web.loadUrl(HOME); return true;
+                case 2: stopCardMode();web.loadUrl(HOME); return true;
                 case 3:
                     try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(HOME))); }
                     catch (RuntimeException e) { Toast.makeText(this, "ブラウザを開けません", Toast.LENGTH_SHORT).show(); }
@@ -180,22 +277,27 @@ public final class GateActivity extends Activity {
         popup.show();
     }
     @Override public void onBackPressed() {
-        if (focused) { setFocused(false); return; }
+        if (focused) { stopCardMode(); return; }
         if (web != null && web.canGoBack()) web.goBack();
         else finish();
     }
     @Override protected void onResume() {
         super.onResume();
+        foreground=true;
         if (web != null) web.onResume();
-        if(focused)getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if(autoOpen&&!failed&&isCardHome())startProbe();
     }
     @Override protected void onPause() {
+        foreground=false;
+        boolean reopen=focused;
+        stopCardMode();
+        autoOpen=reopen;
         if (web != null) web.onPause();
-        if(focused)setFocused(false);
         CookieManager.getInstance().flush();
         super.onPause();
     }
     @Override protected void onDestroy() {
+        foreground=false;cancelProbe();
         if (web != null) {
             web.stopLoading();
             if (web.getParent() instanceof android.view.ViewGroup)
