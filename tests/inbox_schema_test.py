@@ -8,8 +8,8 @@ source = Path("app/src/main/java/com/pantheon/personal/InboxStore.java").read_te
 create = re.search(r'db\.execSQL\("(CREATE TABLE messages [^"]+)"\)', source).group(1)
 v1_sql = create.replace(", category TEXT NOT NULL DEFAULT 'spontaneous', task_id TEXT, task_name TEXT, run_id TEXT, UNIQUE(sender,message_id)", "").replace("message_id TEXT NOT NULL,", "message_id TEXT NOT NULL UNIQUE,")
 v2_sql = create.replace(", category TEXT NOT NULL DEFAULT 'spontaneous', task_id TEXT, task_name TEXT, run_id TEXT", "")
-migration1, migration2 = source.split("if(a==1&&b==3){",1)[1].split("}else if(a==2&&b==3){",1)
-migration2 = migration2.split("}else throw",1)[0]
+migration1, migration2 = re.split(r'}\s*else\s+if\s*\(a==2&&b==3\)\s*{', re.split(r'if\s*\(a==1&&b==3\)\s*{', source, maxsplit=1)[1], maxsplit=1)
+migration2 = re.split(r'}\s*else\s+throw', migration2, maxsplit=1)[0]
 def statements(code):
     for line in code.splitlines():
         if "onCreate(db);" in line:
