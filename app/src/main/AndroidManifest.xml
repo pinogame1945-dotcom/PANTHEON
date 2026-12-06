@@ -23,6 +23,8 @@
             <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
         </service>
         <activity android:name=".NexusActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
+        <activity android:name=".InboxActivity" android:exported="false"/>
+        <service android:name=".InboxJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
         <activity android:name=".MonitorActivity" android:exported="false"/>
         <service android:name=".NexusBackgroundJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
         <service android:name=".MonitorJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>

@@ -92,11 +92,16 @@ public class MainActivity extends Activity {
         navigation();
     }
     private void open(int i){if(i==7){openClipboard(true);return;}module=i;render();}
-    private void home(){space(body,8);heading(body,"マイモジュール","");clipboardModule(body);notificationModule(body);monitorModule(body);nexusModule(body);}
+    private void home(){space(body,8);heading(body,"マイモジュール","");clipboardModule(body);notificationModule(body);monitorModule(body);nexusModule(body);inboxModule(body);}
     private void nexusModule(LinearLayout parent){
         LinearLayout c=card(parent),r=row();TextView icon=txt("AI",19,0xffa2d5ff,true);icon.setGravity(Gravity.CENTER);icon.setBackground(rounded(0x18ffffff,16));r.addView(icon,new LinearLayout.LayoutParams(dp(48),dp(48)));
         LinearLayout words=column();words.setPadding(dp(14),0,dp(4),0);add(words,txt("NEXUS",18,white,true),-2);space(words,5);add(words,txt("ChatGPT・モガドール・COLOSSEUM",12,muted,false),-2);weight(r,words);r.addView(txt("›",27,muted,false));add(c,r,-2);
         clickable(c,0x25000000,24,()->{android.content.Intent i=new android.content.Intent(this,NexusActivity.class);i.putExtra("dawn",dawn);startActivity(i);});
+    }
+    private void inboxModule(LinearLayout parent){
+        LinearLayout c=card(parent),r=row();TextView icon=txt("IN",19,0xffb8dfed,true);icon.setGravity(Gravity.CENTER);icon.setBackground(rounded(0x18ffffff,16));r.addView(icon,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        LinearLayout words=column();words.setPadding(dp(14),0,dp(4),0);add(words,txt("INBOX",18,white,true),-2);space(words,5);add(words,txt("AIからのメッセージ・自動受信",12,muted,false),-2);weight(r,words);r.addView(txt("›",27,muted,false));add(c,r,-2);
+        clickable(c,0x25000000,24,()->{android.content.Intent i=new android.content.Intent(this,InboxActivity.class);i.putExtra("dawn",dawn);startActivity(i);});
     }
     private void monitorModule(LinearLayout parent){
         LinearLayout c=card(parent),r=row();TextView icon=txt("S",22,0xffa6e6c2,true);icon.setGravity(Gravity.CENTER);icon.setBackground(rounded(0x18ffffff,16));r.addView(icon,new LinearLayout.LayoutParams(dp(48),dp(48)));
@@ -110,7 +115,7 @@ public class MainActivity extends Activity {
     }
     private void stat(LinearLayout parent,String number,String label){LinearLayout c=column();add(c,txt(number,29,white,true),-2);space(c,5);add(c,txt(label,12,muted,false),-2);weight(parent,c);}
     private void line(LinearLayout p,String time,String name,String sub){LinearLayout r=row();TextView t=txt(time,15,muted,true);r.addView(t,new LinearLayout.LayoutParams(dp(65),-2));LinearLayout x=column();add(x,txt(name,17,white,true),-2);space(x,5);add(x,txt(sub,13,muted,false),-2);weight(r,x);add(p,r,-2);}
-    private void modules(){heading(body,"マイモジュール","");LinearLayout w=card(body);heading(w,"天気","現在地・時間別・10日間予報");clickable(w,0x25000000,24,this::openWeather);clipboardModule(body);notificationModule(body);monitorModule(body);nexusModule(body);}
+    private void modules(){heading(body,"マイモジュール","");LinearLayout w=card(body);heading(w,"天気","現在地・時間別・10日間予報");clickable(w,0x25000000,24,this::openWeather);clipboardModule(body);notificationModule(body);monitorModule(body);nexusModule(body);inboxModule(body);}
     private void clipboardModule(LinearLayout parent){LinearLayout c=card(parent),r=row();TextView icon=txt("C",22,0xffb8dfed,true);icon.setGravity(Gravity.CENTER);icon.setBackground(rounded(0x18ffffff,16));r.addView(icon,new LinearLayout.LayoutParams(dp(48),dp(48)));LinearLayout words=column();words.setPadding(dp(14),0,dp(4),0);add(words,txt("クリップボード",18,white,true),-2);space(words,5);add(words,txt("コピー履歴・メモ・検索",12,muted,false),-2);weight(r,words);r.addView(txt("›",27,muted,false));add(c,r,-2);clickable(c,0x25000000,24,this::openClipboard);}
     private void moduleCard(LinearLayout parent,int i){LinearLayout c=card(parent),r=row();TextView icon=txt(icons[i],22,accents[i],true);icon.setGravity(Gravity.CENTER);icon.setBackground(rounded(0x18ffffff,16));r.addView(icon,new LinearLayout.LayoutParams(dp(48),dp(48)));LinearLayout words=column();words.setPadding(dp(14),0,dp(4),0);add(words,txt(names[i],18,white,true),-2);space(words,5);add(words,txt(descriptions[i],12,muted,false),-2);weight(r,words);TextView arrow=txt("›",27,muted,false);r.addView(arrow);add(c,r,-2);clickable(c,0x25000000,24,()->open(i));}
     private void detail(){
