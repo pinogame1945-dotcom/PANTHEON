@@ -35,6 +35,7 @@ final class RoutinePanel {
     void render(LinearLayout body){
         add(body,button("＋ 定期タスクを追加",()->edit(null)));
         add(body,text("登録タスク · 端末のOSが実行（時刻は目安）",12,false));
+        if(store.tasks().isEmpty())add(body,text("タスクはまだありません。追加して設定してください。",14,false));
         for(RoutineStore.Task t:store.tasks()){
             LinearLayout card=col();card.setPadding(dp(12),dp(12),dp(12),dp(12));GradientDrawable g=new GradientDrawable();g.setColor(0x25ffffff);g.setCornerRadius(dp(16));card.setBackground(g);
             LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.topMargin=dp(10);body.addView(card,cp);
@@ -45,7 +46,7 @@ final class RoutinePanel {
             if(!t.archived){
                 LinearLayout actions=new LinearLayout(a);add(card,actions);
                 actions.addView(button("今すぐ実行",()->manual(t)),new LinearLayout.LayoutParams(0,-2,1));
-                actions.addView(button(t.enabled?"停止":"開始",()->{store.toggle(t.id);changed();}),new LinearLayout.LayoutParams(0,-2,1));
+                actions.addView(button(t.enabled?"停止":"開始",()->{if(!t.enabled&&!new NexusCredentials(a).ready(t.actor)){Toast.makeText(a,"対象AIの認証をNEXUSで設定してください",Toast.LENGTH_LONG).show();return;}store.toggle(t.id);changed();}),new LinearLayout.LayoutParams(0,-2,1));
                 actions.addView(button("編集",()->edit(t)),new LinearLayout.LayoutParams(0,-2,1));
             }
             LinearLayout rest=new LinearLayout(a);add(card,rest);

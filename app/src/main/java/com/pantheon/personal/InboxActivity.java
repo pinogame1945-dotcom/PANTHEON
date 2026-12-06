@@ -96,6 +96,8 @@ public final class InboxActivity extends Activity {
             if(p.contains("error_"+actor))summary.append(" · ").append(p.getString("error_"+actor,""));
         }
         status.setText(summary.toString());
+        int voiceControls="routine".equals(category)?View.GONE:View.VISIBLE;
+        status.setVisibility(voiceControls);automatic.setVisibility(voiceControls);test.setVisibility(voiceControls);museTest.setVisibility(voiceControls);
         InboxStore store=InboxStore.get(this);
         int routineUnread=store.unread("routine"),voiceUnread=store.unread("spontaneous");
         routineTab.setText("ROUTINE"+(routineUnread>0?" · "+routineUnread:""));voiceTab.setText("VOICE"+(voiceUnread>0?" · "+voiceUnread:""));
@@ -105,9 +107,9 @@ public final class InboxActivity extends Activity {
         for(InboxStore.Row r:rows)key.append(r.localId).append(':').append(r.ack).append(':').append(r.notified).append(':').append(r.opened).append(';');
         String k=category+"|"+limit+"|"+key+("routine".equals(category)?routinePanel.signature():"");if(k.equals(signature))return;signature=k;body.removeAllViews();
         boolean routine="routine".equals(category);
-        if(routine){routinePanel.render(body);add(body,text("AI側から直接届いた定期報告（旧方式）",13,muted,false));}
+        if(routine){routinePanel.render(body);if(!rows.isEmpty())add(body,text("AI側から直接届いた定期報告（旧方式）",13,muted,false));}
         else add(body,text("AIからの自発的な発言",13,muted,false));
-        if(rows.isEmpty()){add(body,text(routine?"定期報告はまだありません。":"受信メッセージはありません。",15,muted,false));return;}
+        if(rows.isEmpty()){if(!routine)add(body,text("受信メッセージはありません。",15,muted,false));return;}
         if(routine){
             java.util.LinkedHashMap<String,ArrayList<InboxStore.Row>> groups=new java.util.LinkedHashMap<>();
             for(InboxStore.Row r:rows){
