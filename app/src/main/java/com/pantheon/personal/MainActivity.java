@@ -21,6 +21,7 @@ public class MainActivity extends Activity {
     private int page=0, module=-1;
     private LinearLayout shell,body,nav;
     private AiDashboard aiDashboard;
+    private final HomeUi homeUi=new HomeUi(this);
     private final Runnable aiTick=new Runnable(){public void run(){if(!isFinishing()&&!isDestroyed()&&!weatherPage&&page==0&&module<0&&aiDashboard!=null)aiDashboard.refresh();refreshHandler.postDelayed(this,5000);}};
     private ScrollView scroll;
     private Weather weather;
@@ -55,15 +56,15 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle b){super.onCreate(b); weather=new Weather(this,this::weatherChanged); if(b!=null){page=b.getInt("page");module=-1;weatherPage=b.getBoolean("weatherPage");weatherDetailPage=Math.max(0,Math.min(DETAIL_TITLES.length-1,b.getInt("weatherDetailPage")));} render();}
     @Override public void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putBoolean("dawn",dawn);b.putInt("page",page);b.putInt("module",module);b.putBoolean("weatherPage",weatherPage);b.putInt("weatherDetailPage",weatherDetailPage);}
     @Override public void onBackPressed(){if(weatherPage){weatherPage=false;render();}else if(module>=0){module=-1;render();}else if(page!=0){page=0;render();}else super.onBackPressed();}
-    private GradientDrawable rounded(int color,float r){GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(dp(r));return g;}
-    private void clickable(View v,int color,float radius,Runnable run){v.setBackground(new RippleDrawable(ColorStateList.valueOf(0x22ffffff),rounded(color,radius),rounded(0xffffffff,radius)));v.setOnClickListener(w->run.run());v.setFocusable(true);}
-    private LinearLayout column(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
-    private LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.HORIZONTAL);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
-    private TextView txt(String s,float size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setFontFeatureSettings("kern");t.setTypeface(Typeface.create("sans-serif",bold?Typeface.BOLD:Typeface.NORMAL));t.setIncludeFontPadding(false);return t;}
-    private void add(LinearLayout p,View v,int height){p.addView(v,new LinearLayout.LayoutParams(-1,height<0?height:dp(height)));}
-    private void space(LinearLayout p,int h){add(p,new View(this),h);}
-    private void weight(LinearLayout p,View v){p.addView(v,new LinearLayout.LayoutParams(0,-2,1));}
-    private LinearLayout card(LinearLayout p){LinearLayout c=column();c.setPadding(dp(20),dp(18),dp(20),dp(18));c.setBackground(rounded(0x25000000,24));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(12);p.addView(c,lp);return c;}
+    private GradientDrawable rounded(int color,float r){return homeUi.rounded(color,r);}
+    private void clickable(View v,int color,float radius,Runnable run){homeUi.clickable(v,color,radius,run);}
+    private LinearLayout column(){return homeUi.column();}
+    private LinearLayout row(){return homeUi.row();}
+    private TextView txt(String s,float size,int color,boolean bold){return homeUi.txt(s,size,color,bold);}
+    private void add(LinearLayout p,View v,int height){homeUi.add(p,v,height);}
+    private void space(LinearLayout p,int h){homeUi.space(p,h);}
+    private void weight(LinearLayout p,View v){homeUi.weight(p,v);}
+    private LinearLayout card(LinearLayout p){return homeUi.card(p);}
     private void heading(LinearLayout p,String title,String sub){add(p,txt(title,22,white,true),-2);if(!sub.isEmpty()){space(p,5);add(p,txt(sub,13,muted,false),-2);}space(p,14);}
     private void render(){
         aiDashboard=null;

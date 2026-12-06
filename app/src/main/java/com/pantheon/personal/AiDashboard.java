@@ -2,33 +2,29 @@ package com.pantheon.personal;
 
 import android.app.Activity;
 import android.content.Context;
-import android.content.res.ColorStateList;
-import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.RippleDrawable;
 import android.view.*;
 import android.widget.*;
 
 /** Home dashboard: renders local data without owning transport or scheduling. */
 final class AiDashboard {
     private final Activity activity;
+    private final HomeUi homeUi;
     private final LinearLayout host;
     private final boolean dawn;
     private final int white, muted;
     private String signature="";
     AiDashboard(Activity activity,LinearLayout host,boolean dawn,int white,int muted){
-        this.activity=activity;this.host=host;this.dawn=dawn;this.white=white;this.muted=muted;
+        this.activity=activity;this.homeUi=new HomeUi(activity);this.host=host;this.dawn=dawn;this.white=white;this.muted=muted;
     }
     private int dp(float v){return PantheonHeader.dp(activity,v);}
-    private GradientDrawable rounded(int color,float r){GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(dp(r));return g;}
-    private void clickable(View v,int color,float radius,Runnable run){v.setBackground(new RippleDrawable(ColorStateList.valueOf(0x22ffffff),rounded(color,radius),rounded(0xffffffff,radius)));v.setOnClickListener(w->run.run());v.setFocusable(true);}
-    private LinearLayout column(){LinearLayout l=new LinearLayout(activity);l.setOrientation(LinearLayout.VERTICAL);return l;}
-    private LinearLayout row(){LinearLayout l=new LinearLayout(activity);l.setOrientation(LinearLayout.HORIZONTAL);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
-    private TextView txt(String s,float size,int color,boolean bold){TextView t=new TextView(activity);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setFontFeatureSettings("kern");t.setTypeface(Typeface.create("sans-serif",bold?Typeface.BOLD:Typeface.NORMAL));t.setIncludeFontPadding(false);return t;}
-    private void add(LinearLayout p,View v,int height){p.addView(v,new LinearLayout.LayoutParams(-1,height<0?height:dp(height)));}
-    private void space(LinearLayout p,int h){add(p,new View(activity),h);}
-    private void weight(LinearLayout p,View v){p.addView(v,new LinearLayout.LayoutParams(0,-2,1));}
-    private LinearLayout card(LinearLayout p){LinearLayout c=column();c.setPadding(dp(20),dp(18),dp(20),dp(18));c.setBackground(rounded(0x25000000,24));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(12);p.addView(c,lp);return c;}
+    private void clickable(View v,int color,float radius,Runnable run){homeUi.clickable(v,color,radius,run);}
+    private LinearLayout column(){return homeUi.column();}
+    private LinearLayout row(){return homeUi.row();}
+    private TextView txt(String s,float size,int color,boolean bold){return homeUi.txt(s,size,color,bold);}
+    private void add(LinearLayout p,View v,int height){homeUi.add(p,v,height);}
+    private void space(LinearLayout p,int h){homeUi.space(p,h);}
+    private void weight(LinearLayout p,View v){homeUi.weight(p,v);}
+    private LinearLayout card(LinearLayout p){return homeUi.card(p);}
     private void openInbox(String category,InboxStore.Row message,RoutineStore.Run run){
         android.content.Intent i=new android.content.Intent(activity,InboxActivity.class).putExtra("dawn",dawn).putExtra("category",category);
         if(message!=null)i.putExtra("message_id",message.id).putExtra("sender",message.sender);

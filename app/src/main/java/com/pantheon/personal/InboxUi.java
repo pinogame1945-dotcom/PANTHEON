@@ -5,14 +5,9 @@ import android.content.*;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.graphics.drawable.*;
-import android.net.Uri;
-import android.text.*;
-import android.text.style.*;
-import android.text.method.LinkMovementMethod;
 import android.view.*;
 import android.widget.*;
 import java.util.*;
-import java.util.regex.*;
 
 /** Shared INBOX presentation. No HTML or remote content is executed. */
 final class InboxUi {
@@ -59,43 +54,6 @@ final class InboxUi {
         TextView toggle=text("▸  "+title,14,WHITE,true);toggle.setMinHeight(dp(36));toggle.setGravity(Gravity.CENTER_VERTICAL);
         toggle.setOnClickListener(v->{boolean show=body.getVisibility()!=View.VISIBLE;body.setVisibility(show?View.VISIBLE:View.GONE);toggle.setText((show?"▾  ":"▸  ")+title);});add(c,toggle);add(c,body);
     }
-    private static final Pattern INLINE=Pattern.compile("\\[([^\\]\\n]+)\\]\\((https?://[^\\s)]+)\\)|(https?://[^\\s<>]+)|\\*\\*([^*\\n]+)\\*\\*|__([^_\\n]+)__|\\x60([^\\x60\\n]+)\\x60|(?<!\\*)\\*([^*\\n]+)\\*(?!\\*)");
-    private CharSequence inline(String raw){
-        SpannableStringBuilder out=new SpannableStringBuilder();Matcher m=INLINE.matcher(raw);int at=0;
-        while(m.find()){out.append(raw.substring(at,m.start()));int start=out.length();String link=null;
-            if(m.group(1)!=null){out.append(m.group(1));link=m.group(2);}
-            else if(m.group(3)!=null){out.append(m.group(3));link=m.group(3);}
-            else if(m.group(4)!=null||m.group(5)!=null){out.append(m.group(4)!=null?m.group(4):m.group(5));out.setSpan(new StyleSpan(Typeface.BOLD),start,out.length(),33);}
-            else if(m.group(6)!=null){out.append(m.group(6));out.setSpan(new TypefaceSpan("monospace"),start,out.length(),33);}
-            else {out.append(m.group(7));out.setSpan(new StyleSpan(Typeface.ITALIC),start,out.length(),33);}
-            if(link!=null){final String url=link;out.setSpan(new ClickableSpan(){public void onClick(View v){try{Uri u=Uri.parse(url);if(("https".equals(u.getScheme())||"http".equals(u.getScheme()))&&u.getHost()!=null)a.startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(Exception ex){Toast.makeText(a,"リンクを開けません",Toast.LENGTH_SHORT).show();}}},start,out.length(),33);}
-            at=m.end();
-        }
-        out.append(raw.substring(at));return out;
-    }
-    private TextView rich(String s,int size,boolean bold){TextView t=text(inline(s),size,WHITE,bold);t.setLinkTextColor(0xffa9d7ff);t.setTextIsSelectable(true);t.setMovementMethod(LinkMovementMethod.getInstance());return t;}
-    private String[] cells(String line){String x=line.trim();if(x.startsWith("|"))x=x.substring(1);if(x.endsWith("|"))x=x.substring(0,x.length()-1);return x.split("\\|",-1);}
-    private boolean separator(String line){if(!line.contains("|"))return false;for(String cell:cells(line))if(!cell.trim().matches(":?-{3,}:?"))return false;return true;}
-    private void table(LinearLayout parent,String[] lines,int start,int end){
-        HorizontalScrollView scroll=new HorizontalScrollView(a);LinearLayout grid=col();scroll.addView(grid);int count=cells(lines[start]).length;
-        for(int i=start;i<end;i++){if(i==start+1)continue;LinearLayout r=row();String[] cols=cells(lines[i]);
-            for(int j=0;j<count;j++){TextView t=rich(j<cols.length?cols[j].trim():"",14,i==start);t.setPadding(dp(10),dp(8),dp(10),dp(8));t.setBackground(shape(i==start?0x24ffffff:0x12ffffff,3));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(145),-1);p.rightMargin=dp(2);r.addView(t,p);}add(grid,r);space(grid,2);
-        }add(parent,scroll);space(parent,10);
-    }
-    void markdown(LinearLayout parent,String raw){
-        String[] lines=raw.replace("\r\n","\n").split("\n",-1);StringBuilder paragraph=new StringBuilder();
-        for(int i=0;i<lines.length;i++){
-            String line=lines[i],trim=line.trim();
-            if(trim.startsWith("\u0060\u0060\u0060")){flush(parent,paragraph);StringBuilder code=new StringBuilder();while(++i<lines.length&&!lines[i].trim().startsWith("\u0060\u0060\u0060")){if(code.length()>0)code.append('\n');code.append(lines[i]);}TextView t=text(code,13,WHITE,false);t.setTypeface(Typeface.MONOSPACE);t.setTextIsSelectable(true);t.setPadding(dp(12),dp(12),dp(12),dp(12));t.setBackground(shape(0x40000000,12));add(parent,t);space(parent,10);}
-            else if(i+1<lines.length&&line.contains("|")&&separator(lines[i+1])){flush(parent,paragraph);int end=i+2;while(end<lines.length&&lines[end].contains("|")&&!lines[end].trim().isEmpty())end++;table(parent,lines,i,end);i=end-1;}
-            else if(trim.matches("#{1,6}\\s+.*")){flush(parent,paragraph);add(parent,rich(trim.replaceFirst("^#{1,6}\\s+",""),19,true));space(parent,8);}
-            else if(trim.matches("[-*+]\\s+.*")||trim.matches("\\d+[.)]\\s+.*")){flush(parent,paragraph);add(parent,rich(trim.replaceFirst("^[-*+]\\s+","•  "),16,false));space(parent,3);}
-            else if(trim.isEmpty()){flush(parent,paragraph);}
-            else if(trim.matches("[-*_]{3,}")){flush(parent,paragraph);View v=new View(a);v.setBackgroundColor(0x30ffffff);parent.addView(v,new LinearLayout.LayoutParams(-1,dp(1)));space(parent,10);}
-            else {if(paragraph.length()>0)paragraph.append('\n');paragraph.append(line);}
-        }
-        flush(parent,paragraph);
-    }
-    private void flush(LinearLayout p,StringBuilder s){if(s.length()>0){add(p,rich(s.toString(),16,false));space(p,12);s.setLength(0);}}
+    void markdown(LinearLayout parent,String raw){new ReportMarkdown(this).markdown(parent,raw);}
     static String preview(String s){return s==null?"":s.replaceAll("\\[([^\\]\\n]+)\\]\\(https?://[^\\s)]+\\)","$1").replace("**","").replaceAll("\\s+"," ").trim();}
 }

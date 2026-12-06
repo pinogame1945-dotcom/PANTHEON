@@ -2,7 +2,6 @@ package com.pantheon.personal;
 
 import java.io.*;
 import java.net.URL;
-import java.nio.charset.StandardCharsets;
 import javax.net.ssl.HttpsURLConnection;
 
 /** Shared HTTPS setup and bounded response reading. Endpoint-specific HTTP rules stay in each client. */
@@ -24,14 +23,6 @@ final class SitesTransport {
         }catch(IOException|RuntimeException error){connection.disconnect();throw error;}
     }
     static String readText(InputStream stream,int maxBytes,String emptyError,String sizeError)throws IOException{
-        if(stream==null)throw new IOException(emptyError);
-        try(InputStream in=stream;ByteArrayOutputStream out=new ByteArrayOutputStream()){
-            byte[] buffer=new byte[8192];int count;
-            while((count=in.read(buffer))!=-1){
-                if(out.size()+count>maxBytes)throw new IOException(sizeError);
-                out.write(buffer,0,count);
-            }
-            return new String(out.toByteArray(),StandardCharsets.UTF_8);
-        }
+        return BoundedResponse.readText(stream,maxBytes,emptyError,sizeError);
     }
 }
