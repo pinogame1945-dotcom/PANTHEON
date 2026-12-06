@@ -1,6 +1,6 @@
 # PANTHEON
 
-**Current version: v0.36.0** — Android personal dashboard and AI orchestration app.
+**Current version: v0.36.1** — Android personal dashboard and AI orchestration app.
 
 ## Current features
 
@@ -270,3 +270,7 @@ Build: JDK 17, Gradle 8.9, Android SDK 35, `gradle :app:assembleDebug`.
 ## v0.36.0 — GATE practical views
 - Main navigation is member card and congestion. Member-card focus mode hides native tabs, allows pinch zoom, sets temporary 85% brightness and keeps the screen awake until leaving focus mode; the official live WebView page is preserved, including its login, warnings and QR refresh. No QR extraction, image caching or DOM modification. The authenticated site DOM and direct member-card route are not verified; users still navigate to the official member card manually. Existing experiments remain accessible via the menu.
 - Congestion view renders normalized API data as store cards with large counts, categorical four-level indicator (not occupancy percentage), official update timestamp if available, and local retrieval timestamp. Unknown values stay unknown; empty results and failures show explicit messages. Login panel hides during authenticated use and diagnostic/JSON copy controls are collapsed by default. The current in-memory session and permission checks remain unchanged; closing the activity still discards the local session. No periodic fetch or new permissions. Device/build verification pending.
+
+
+## v0.36.1 — GATE automatic official member card
+- On the authenticated official root page, use the observed `button[data-testid="footer-button-qr"]` and `.m_modal .qr-container > img` structure to open the official QR once and detect its visible modal. No account data, image URL or QR content is read. Only a full-viewport QR modal gets an opaque background; its children and official warnings, close/refresh controls and expiration logic are unchanged. Otherwise keep the original modal appearance. Native focus follows visibility and restores on exit/error/pause. If unavailable or another dialog is visible, stop and leave official controls intact. Login remains manual. No change to congestion API or session persistence. Actual WebView rendering and scanner operation require device verification.
