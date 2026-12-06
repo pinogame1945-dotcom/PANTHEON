@@ -32,7 +32,7 @@ public final class GateActivity extends Activity {
     private float normalBrightness;
     private final android.os.Handler qrHandler=new android.os.Handler(android.os.Looper.getMainLooper());
     private int qrGeneration, qrAttempts;
-    private boolean resumed, autoPending=true, opening, clicked;
+    private boolean resumed, pageReady, autoPending=true, opening, clicked;
     private static final int QR_ATTEMPTS=24;
     // Only public, user-visible controls on the official top-level member page.
     // The QR image, URL, contents, timers and account data are never read.
@@ -57,16 +57,17 @@ public final class GateActivity extends Activity {
           const modal=Array.from(document.querySelectorAll('.m_modal')).find(m=>
             visible(m)&&visible(m.querySelector('.qr-container > img')));
           if(modal){
-            restore();
             // Only cover the background when the original modal already spans the viewport.
             // Never hide siblings, error banners, buttons, or any modal children.
             const r=modal.getBoundingClientRect();
             if(r.left<=1&&r.top<=1&&r.right>=innerWidth-1&&r.bottom>=innerHeight-1){
+              if(modal.hasAttribute(marker)&&document.getElementById(styleId))return 'visible';
+              restore();
               const style=document.createElement('style');style.id=styleId;
               style.textContent='.m_modal[data-pantheon-qr-focus="1"]{background-color:#102c60!important;}';
               (document.head||document.documentElement).appendChild(style);
               modal.setAttribute(marker,'1');
-            }
+            }else restore();
             return 'visible';
           }
           restore();
@@ -152,12 +153,14 @@ public final class GateActivity extends Activity {
                     blocked();
                     return;
                 }
+                pageReady=false;
                 cancelQr(false);
                 failed = false;
                 status.setText("FIT PLACE 公式マイページ · 読み込み中");
             }
             @Override public void onPageFinished(WebView view, String url) {
                 if (!failed && allowed(Uri.parse(url))) {
+                    pageReady=true;
                     status.setText("FIT PLACE 公式マイページ");
                     maybeAutoOpen();
                 }
@@ -206,7 +209,7 @@ public final class GateActivity extends Activity {
         return allowed(u)&&"/".equals(u.getPath());
     }
     private void maybeAutoOpen(){
-        if(autoPending&&resumed&&!failed&&homePage()&&!opening&&!focused){
+        if(autoPending&&resumed&&pageReady&&!failed&&homePage()&&!opening&&!focused){
             autoPending=false;
             beginQr();
         }
@@ -216,6 +219,7 @@ public final class GateActivity extends Activity {
         if(!homePage()){
             autoPending=true;web.loadUrl(HOME);return;
         }
+        if(!pageReady){autoPending=true;return;}
         autoPending=false;
         cancelQr(false);
         opening=true;clicked=false;qrAttempts=0;
@@ -224,11 +228,13 @@ public final class GateActivity extends Activity {
         pollQr(qrGeneration);
     }
     private void pollQr(int generation){
-        if(generation!=qrGeneration||!resumed||failed||!homePage())return;
+        if(generation!=qrGeneration||!resumed||failed)return;
+        if(!homePage()){leaveQr();return;}
         if(!opening&&!focused)return;
         String action=opening&&!clicked?"open":"inspect";
         web.evaluateJavascript(QR_SCRIPT+"("+org.json.JSONObject.quote(action)+")",result->{
-            if(generation!=qrGeneration||!resumed||web==null||failed||!homePage())return;
+            if(generation!=qrGeneration||!resumed||web==null||failed)return;
+            if(!homePage()){leaveQr();return;}
             if("\"visible\"".equals(result)){
                 opening=false;
                 if(!focused)setFocused(true);
@@ -250,7 +256,7 @@ public final class GateActivity extends Activity {
         opening=false;clicked=false;
         if(focused)setFocused(false);
         else if(focus!=null)focus.setText("会員証を開く");
-        if(restore&&web!=null&&homePage())
+        if(restore&&web!=null&&web.getUrl()!=null&&allowed(Uri.parse(web.getUrl())))
             web.evaluateJavascript(QR_SCRIPT+"(\"restore\")",null);
     }
     private void leaveQr(){
