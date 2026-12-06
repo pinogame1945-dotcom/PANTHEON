@@ -1,6 +1,6 @@
 # PANTHEON
 
-**Current version: v0.35.8** — Android personal dashboard and AI orchestration app.
+**Current version: v0.35.9** — Android personal dashboard and AI orchestration app.
 
 ## Current features
 
@@ -255,3 +255,9 @@ Build: JDK 17, Gradle 8.9, Android SDK 35, `gradle :app:assembleDebug`.
 ## v0.35.8 — GATE multi-store congestion capture
 - Associate visible store names, counts, conditions and optional displayed update times using node bounds within the congestion section. Reject unresolved, overlapping or duplicate rows; do not infer missing names or numbers. Save schema v2 stores array; old single result remains readable. No additional permissions, automated capture, raw text persistence or external transmission.
 - Synthetic geometry regression fixture based on the reported two-store home layout. Real accessibility bounds and text granularity remain unverified; screenshot layout is not proof of node layout.
+
+
+## v0.35.9 — GATE API connection experiment
+- Separate, non-exported API experiment activity in its own process. Manual own-account email login, initial status, login, authenticated status, favorite studio GET, optional explicit logout. Based on v2.1.0 bundled client; current API compatibility and provider permission are not established. User must confirm permitted use before connection. No automatic retry, registration, membership mutation, third-party account token retrieval, impersonation or TLS override.
+- HTTPS fixed host and paths, redirects disabled, bounded JSON, in-memory private cookie jar and CSRF, no stored email/password/session. Password field clears on submission. Closing screen discards local session (does not automatically revoke server session); explicit logout is separate. No raw responses, cookies or tokens in diagnostics. Only normalized congestion JSON is copyable. Existing QR, offline preview and accessibility capture unchanged.
+- Static configuration test added; live account flow and Android runtime are unverified. The API is not published as a third-party integration.
