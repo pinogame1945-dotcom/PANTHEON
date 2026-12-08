@@ -46,6 +46,8 @@ final class LivingLandscape extends View {
     private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
     private final Rect visible=new Rect();
     private final RectF target=new RectF();
+    private LinearGradient bottomBlend;
+    private float bottomBlendHeight;
     private final float[] particles=new float[1200];
     private final Path bolt=new Path();
     private final ViewTreeObserver.OnScrollChangedListener scroll=this::wake;
@@ -284,6 +286,43 @@ final class LivingLandscape extends View {
         c.drawRect(0,h*.74f,w,h,p);
         p.setShader(null);
     }
+    // Uniform cover scaling. Keep the celestial disc and the temple in the
+    // visible band on phone-sized heroes; on very wide views favor the terrain.
+    // The source composition is 900x760 (including cached frames).
+    private void sceneTarget(float sourceW,float sourceH,float w,float h) {
+        float scale=Math.max(w/sourceW,h/sourceH);
+        float width=sourceW*scale,height=sourceH*scale;
+        float excess=Math.max(0,height-h);
+        float unit=height/760f;
+        float crop=Math.min(excess*.65f,145f*unit);
+        // Keep the temple and enough foreground for the transition to base.
+        crop=Math.min(excess,Math.max(crop,625f*unit-h));
+        float left=(w-width)*.5f;
+        target.set(left,-crop,left+width,height-crop);
+    }
+    private void drawScene(Canvas c,Bitmap bitmap,float w,float h) {
+        if(bitmap!=null) {
+            sceneTarget(bitmap.getWidth(),bitmap.getHeight(),w,h);
+            c.drawBitmap(bitmap,null,target,p);
+        } else {
+            sceneTarget(900,760,w,h);
+            c.save();
+            c.translate(target.left,target.top);
+            fallback(c,target.width(),target.height());
+            c.restore();
+        }
+    }
+    private void blendCroppedBottom(Canvas c,float w,float h) {
+        if(target.bottom<=h+.5f)return;
+        if(bottomBlend==null||bottomBlendHeight!=h) {
+            bottomBlend=new LinearGradient(0,h*.84f,0,h,base&0x00ffffff,base,Shader.TileMode.CLAMP);
+            bottomBlendHeight=h;
+        }
+        p.setColor(Color.WHITE);
+        p.setShader(bottomBlend);
+        c.drawRect(0,h*.84f,w,h,p);
+        p.setShader(null);
+    }
     @Override protected void onDraw(Canvas c) {
         super.onDraw(c);
         float w=getWidth(),h=getHeight();
@@ -298,20 +337,21 @@ final class LivingLandscape extends View {
         p.setShader(null);
         p.setStyle(Paint.Style.FILL);
         boolean fading=scene!=null&&fadeStart>0&&motion&&now-fadeStart<240;
-        target.set(0,0,w,h);
+        c.save();
+        c.clipRect(0,0,w,h);
         if(fading) {
-            if(fadeFrom!=null)c.drawBitmap(fadeFrom,null,target,p);
-            else fallback(c,w,h);
+            drawScene(c,fadeFrom,w,h);
             p.setColor(Color.WHITE);
             p.setAlpha((int)(255*ProceduralWeather.smooth(0,240,now-fadeStart)));
-            c.drawBitmap(scene,null,target,p);
+            drawScene(c,scene,w,h);
             p.setAlpha(255);
         } else {
             fadeStart=0;
             fadeFrom=null;
-            if(scene!=null)c.drawBitmap(scene,null,target,p);
-            else fallback(c,w,h);
+            drawScene(c,scene,w,h);
         }
+        blendCroppedBottom(c,w,h);
+        c.restore();
         float time=motion?(now-start)/1000f:0f;
         if(kind==ProceduralWeather.RAIN||kind==ProceduralWeather.THUNDER||kind==ProceduralWeather.SNOW)weatherParticles(c,w,h,time,kind==ProceduralWeather.SNOW);
         // A low-opacity moving veil, independent from the cached detailed cloud banks.
