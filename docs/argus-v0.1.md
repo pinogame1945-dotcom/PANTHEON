@@ -1,3 +1,6 @@
 # ARGUS v0.1 / PANTHEON v0.38.0
 
 Native Android module, local SQLite archive. Uses existing X notification history only, with explicit manual archive and export. Watch rules match notification text; account labels are not verified identities. Direct X API access, automated fetching, post metrics and AI analysis are not implemented. Notifications may include DMs or non-post content and may be truncated; review before saving. No credentials, background jobs or new permissions. JSON export contains selected archive contents and should be handled as private data. Existing notification retention applies to source rows; ARGUS archive is independent. Delete archive in ARGUS. Build and device testing pending.
+
+## v0.39.0: interactive X web acquisition
+Separate WebView process and session (Android 9+), standard X login, account and latest keyword search, explicit extraction of currently visible timeline cards, preview and optional local archive. Not Squawker's internal GraphQL implementation. No credential capture, automatic collection, or background scraping. DOM structure and sign-in acceptance require device testing. Private content detection is not guaranteed; review before saving. Use only where permitted by X.

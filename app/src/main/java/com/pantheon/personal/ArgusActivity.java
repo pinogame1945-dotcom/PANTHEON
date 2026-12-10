@@ -40,12 +40,21 @@ public final class ArgusActivity extends Activity {
         LinearLayout root=col();root.setBackgroundColor(base);root.setPadding(dp(16),dp(10),dp(16),0);setContentView(root);
         root.addView(PantheonHeader.create(this,"ARGUS",WHITE,this::finish,"更新",v->render()),new LinearLayout.LayoutParams(-1,dp(48)));
         add(root,text("X 情報監視 · 試験版",19,ACCENT,true));
-        note(root,"取得元：X通知／手動保存。Xの直接取得・定期巡回は未接続。通知は投稿全文や全件を保証しません。");
+        note(root,"Xの画面から投稿を取得する実機試験。定期巡回・非公開API通信は未実装。");
         LinearLayout nav=new LinearLayout(this);
-        String[] labels={"通知","監視条件","保存"};
+        String[] labels={"投稿取得","通知","監視条件","保存"};
         for(int i=0;i<labels.length;i++){final int n=i;TextView t=text(labels[i],15,WHITE,true);t.setGravity(Gravity.CENTER);t.setBackground(shape(tab==i?0x40ffffff:0x16000000));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(44),1);lp.setMargins(dp(2),0,dp(2),0);nav.addView(t,lp);t.setOnClickListener(v->{tab=n;render();});}add(root,nav);
         ScrollView sc=new ScrollView(this);root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));content=col();content.setPadding(0,dp(12),0,dp(20));sc.addView(content);
-        if(tab==0)notifications();else if(tab==1)ruleScreen();else archiveScreen();
+        if(tab==0)webScreen();else if(tab==1)notifications();else if(tab==2)ruleScreen();else archiveScreen();
+    }
+    private void webScreen(){
+        add(content,text("X 投稿取得",21,WHITE,true));
+        note(content,"Xのログイン済み画面から、検索・アカウント別投稿を読み取ります。表示中の投稿のみ、ボタン操作で取得します。認証情報をARGUSが取得することはありません。");
+        button(content,"投稿取得画面を開く",()->{
+            Intent i=new Intent(this,ArgusWebActivity.class);
+            i.putExtra("dawn",getIntent().getBooleanExtra("dawn",false));startActivity(i);
+        });
+        note(content,"X側の画面変更・ログイン制限により動作しない可能性があります。通知とは別経路です。");
     }
     private String time(long t){return new SimpleDateFormat("MM/dd HH:mm",Locale.JAPAN).format(new Date(t));}
     private ArrayList<NotificationStore.Entry> notices(){return NotificationStore.get(this).list(X,"",false,500);}
@@ -92,7 +101,7 @@ public final class ArgusActivity extends Activity {
         });
         button(content,"保存をすべて削除",()->new AlertDialog.Builder(this).setTitle("ARGUS保存を全削除").setMessage("元の通知履歴は削除しません。").setPositiveButton("削除",(d,w)->{archive.clear();render();}).setNegativeButton("取消",null).show());
         note(content,"最新200件を表示。");
-        for(ArgusStore.Item i:archive.list(200))card(content,time(i.time)+" · "+(i.source.equals("manual")?"手動":"通知"),i.body,()->{
+        for(ArgusStore.Item i:archive.list(200))card(content,time(i.time)+" · "+(i.source.equals("manual")?"手動":i.source.equals("web")?"X画面":"通知"),i.body,()->{
             AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle("保存データ").setMessage(i.body).setNegativeButton("閉じる",null).setNeutralButton("削除",(d,w)->new AlertDialog.Builder(this).setMessage("この保存データを削除しますか").setPositiveButton("削除",(dd,ww)->{archive.delete(i.id);render();}).setNegativeButton("取消",null).show());
             String id=ArgusRules.postId(i.body);if(!id.isEmpty())dialog.setPositiveButton("Xで開く",(d,w)->open("https://x.com/i/web/status/"+id));dialog.show();
         });
