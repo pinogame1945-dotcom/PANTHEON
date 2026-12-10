@@ -1,0 +1,14 @@
+from pathlib import Path
+import xml.etree.ElementTree as ET
+root=Path(__file__).resolve().parents[1]/"app/src/main"
+src=root/"java/com/pantheon/personal"
+s=(src/"ArgusWebActivity.java").read_text()
+for forbidden in ("evaluateJavascript(", "addJavascriptInterface(", "getCookie(", "getCookies(", "Log.", "System.out", "handler.proceed(", "h.proceed(", "ArgusStore", "HttpURLConnection"):
+    assert forbidden not in s, forbidden
+for required in ('setDataDirectorySuffix("argus")', "Build.VERSION.SDK_INT<28", "FLAG_SECURE", "MIXED_CONTENT_NEVER_ALLOW", "h.cancel()", "setAllowFileAccess(false)", "setAllowContentAccess(false)", "setAcceptThirdPartyCookies(web,false)", "removeAllCookies(", "setWebContentsDebuggingEnabled(false)", "URLだけでは認証成功と判定しません"):
+    assert required in s, required
+ns="{http://schemas.android.com/apk/res/android}"
+app=ET.parse(root/"AndroidManifest.xml").find("application")
+a=next(e for e in app.findall("activity") if e.get(ns+"name")==".ArgusWebActivity")
+assert a.get(ns+"exported")=="false" and a.get(ns+"process")==":argusweb"
+print("ARGUS login-only static checks PASS")

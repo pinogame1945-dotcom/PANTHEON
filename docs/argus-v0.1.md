@@ -4,3 +4,6 @@ Native Android module, local SQLite archive. Uses existing X notification histor
 
 ## v0.39.0: interactive X web acquisition
 Separate WebView process and session (Android 9+), standard X login, account and latest keyword search, explicit extraction of currently visible timeline cards, preview and optional local archive. Not Squawker's internal GraphQL implementation. No credential capture, automatic collection, or background scraping. DOM structure and sign-in acceptance require device testing. Private content detection is not guaranteed; review before saving. Use only where permitted by X.
+
+## v0.40.0: login-only experiment (supersedes v0.39.0 web extraction)
+Removes injected JS and all web post extraction. Dedicated WebView process/profile, Android 9+, X-owned login page, HTTPS first-party navigation, TLS errors fail closed, screenshot protection, explicit local session deletion. No app-side reading, copying, logging or exporting authentication cookies/tokens; WebView itself maintains its normal session. Home URL is not proof of authentication; visually check the authenticated timeline and reopen to verify persistence. No private API calls or automated collection. External SSO is not supported in this experiment. Device test required.

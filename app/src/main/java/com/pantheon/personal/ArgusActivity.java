@@ -40,21 +40,21 @@ public final class ArgusActivity extends Activity {
         LinearLayout root=col();root.setBackgroundColor(base);root.setPadding(dp(16),dp(10),dp(16),0);setContentView(root);
         root.addView(PantheonHeader.create(this,"ARGUS",WHITE,this::finish,"更新",v->render()),new LinearLayout.LayoutParams(-1,dp(48)));
         add(root,text("X 情報監視 · 試験版",19,ACCENT,true));
-        note(root,"Xの画面から投稿を取得する実機試験。定期巡回・非公開API通信は未実装。");
+        note(root,"今回の実機試験はXログインだけ。投稿取得・定期巡回・非公開API通信は行いません。");
         LinearLayout nav=new LinearLayout(this);
-        String[] labels={"投稿取得","通知","監視条件","保存"};
+        String[] labels={"ログイン試験","通知","監視条件","保存"};
         for(int i=0;i<labels.length;i++){final int n=i;TextView t=text(labels[i],15,WHITE,true);t.setGravity(Gravity.CENTER);t.setBackground(shape(tab==i?0x40ffffff:0x16000000));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(44),1);lp.setMargins(dp(2),0,dp(2),0);nav.addView(t,lp);t.setOnClickListener(v->{tab=n;render();});}add(root,nav);
         ScrollView sc=new ScrollView(this);root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));content=col();content.setPadding(0,dp(12),0,dp(20));sc.addView(content);
         if(tab==0)webScreen();else if(tab==1)notifications();else if(tab==2)ruleScreen();else archiveScreen();
     }
     private void webScreen(){
-        add(content,text("X 投稿取得",21,WHITE,true));
-        note(content,"Xのログイン済み画面から、検索・アカウント別投稿を読み取ります。表示中の投稿のみ、ボタン操作で取得します。認証情報をARGUSが取得することはありません。");
-        button(content,"投稿取得画面を開く",()->{
+        add(content,text("X ログイン試験",21,WHITE,true));
+        note(content,"Xのログイン画面を専用WebViewで開きます。投稿読み取り、アプリによるCookie・トークン読み出し、外部API通信は行いません。ホームの表示を目視確認する試験です。");
+        button(content,"ログイン試験を開く",()->{
             Intent i=new Intent(this,ArgusWebActivity.class);
             i.putExtra("dawn",getIntent().getBooleanExtra("dawn",false));startActivity(i);
         });
-        note(content,"X側の画面変更・ログイン制限により動作しない可能性があります。通知とは別経路です。");
+        note(content,"Android 9以上。外部認証への遷移は停止します。ログインできない場合は無理に再試行しないでください。");
     }
     private String time(long t){return new SimpleDateFormat("MM/dd HH:mm",Locale.JAPAN).format(new Date(t));}
     private ArrayList<NotificationStore.Entry> notices(){return NotificationStore.get(this).list(X,"",false,500);}

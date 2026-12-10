@@ -7,11 +7,11 @@ public final class ArgusWebPolicyTest {
         check(!ArgusWebPolicy.allowed("https://x.com@evil.test/"));
         check(!ArgusWebPolicy.allowed("http://x.com/"));
         check(!ArgusWebPolicy.allowed("https://x.com:8443/"));
-        check(!ArgusWebPolicy.canRead("https://x.com/messages"));
-        check(!ArgusWebPolicy.canRead("https://x.com/i/flow/login"));
-        check(ArgusWebPolicy.canRead("https://x.com/search?q=AI&f=live"));
-        check(ArgusWebPolicy.canRead("https://x.com/OpenAI"));
-        check(ArgusWebPolicy.canRead("https://x.com/OpenAI/status/123"));
-        System.out.println("ARGUS Web policy PASS");
+        check(ArgusWebPolicy.isHome("https://x.com/home"));
+        check(!ArgusWebPolicy.isHome("https://x.com/i/flow/login"));
+        check(!ArgusWebPolicy.isHome("https://evil.test/home"));
+        check(ArgusWebPolicy.isLogin("https://x.com/i/flow/login"));
+        check(!ArgusWebPolicy.isLogin("https://x.com/home"));
+        System.out.println("ARGUS login route policy PASS");
     }
 }
