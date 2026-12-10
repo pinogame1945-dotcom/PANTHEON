@@ -40,7 +40,7 @@ public final class ArgusActivity extends Activity {
         LinearLayout root=col();root.setBackgroundColor(base);root.setPadding(dp(16),dp(10),dp(16),0);setContentView(root);
         root.addView(PantheonHeader.create(this,"ARGUS",WHITE,this::finish,"更新",v->render()),new LinearLayout.LayoutParams(-1,dp(48)));
         add(root,text("X 情報監視 · 試験版",19,ACCENT,true));
-        note(root,"今回の実機試験はXログインだけ。投稿取得・定期巡回・非公開API通信は行いません。");
+        note(root,"Xログイン・APIによる投稿1件取得試験。自動巡回なし。");
         LinearLayout nav=new LinearLayout(this);
         String[] labels={"ログイン試験","通知","監視条件","保存"};
         for(int i=0;i<labels.length;i++){final int n=i;TextView t=text(labels[i],15,WHITE,true);t.setGravity(Gravity.CENTER);t.setBackground(shape(tab==i?0x40ffffff:0x16000000));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(44),1);lp.setMargins(dp(2),0,dp(2),0);nav.addView(t,lp);t.setOnClickListener(v->{tab=n;render();});}add(root,nav);
@@ -49,7 +49,7 @@ public final class ArgusActivity extends Activity {
     }
     private void webScreen(){
         add(content,text("X ログイン試験",21,WHITE,true));
-        note(content,"Xのログイン画面を専用WebViewで開きます。投稿読み取り、アプリによるCookie・トークン読み出し、外部API通信は行いません。ホームの表示を目視確認する試験です。");
+        note(content,"既存のXログインセッションを使い、投稿URLを指定してAPIから1件取得する試験です。認証情報の保存・ログ出力・第三者送信は行いません。");
         button(content,"ログイン試験を開く",()->{
             Intent i=new Intent(this,ArgusWebActivity.class);
             i.putExtra("dawn",getIntent().getBooleanExtra("dawn",false));startActivity(i);

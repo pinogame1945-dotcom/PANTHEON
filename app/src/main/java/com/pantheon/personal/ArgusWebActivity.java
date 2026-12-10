@@ -14,7 +14,7 @@ public final class ArgusWebActivity extends Activity {
     private static boolean profileConfigured=false;
     private WebView web;
     private TextView status;
-    private boolean failed=false, clearing=false;
+    private boolean failed=false, clearing=false, testing=false;
     private int base=0xff102c60;
     private static final int WHITE=0xfff7f8ff;
     private int dp(float n){return PantheonHeader.dp(this,n);}
@@ -40,6 +40,7 @@ public final class ArgusWebActivity extends Activity {
         row.addView(button("ホーム確認",()->load(HOME)),new LinearLayout.LayoutParams(0,dp(48),1));
         row.addView(button("消去",this::confirmClear),new LinearLayout.LayoutParams(0,dp(48),1));
         root.addView(web,new LinearLayout.LayoutParams(-1,0,1));
+        root.addView(button("API 1件取得試験",this::testPost),new LinearLayout.LayoutParams(-1,dp(48)));
         WebSettings s=web.getSettings();
         s.setJavaScriptEnabled(true); // Required for X's own login page; no app-injected JavaScript.
         s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);
@@ -73,8 +74,28 @@ public final class ArgusWebActivity extends Activity {
         else info("Xのページを表示中。認証結果は未確定です。");
     }
     private void load(String url){if(web!=null&&!clearing&&ArgusWebPolicy.allowed(url)){failed=false;web.loadUrl(url);}}
+    private void testPost(){
+        if(web==null||clearing||testing||failed)return;
+        EditText input=new EditText(this);input.setSingleLine(true);input.setHint("投稿URL または 投稿ID");
+        new AlertDialog.Builder(this).setTitle("X API · 1件取得試験")
+            .setMessage("現在のログインセッションを使い、指定した投稿1件のみ読み取りを試します。拒否された場合は停止します。")
+            .setView(input).setNegativeButton("取消",null).setPositiveButton("実行",(d,w)->{
+                String id=ArgusClient.id(input.getText().toString());
+                if(id.isEmpty()){info("投稿IDが不正です");return;}
+                String cookies=ArgusClient.session();testing=true;info("1件取得試験を実行中…");
+                new Thread(()->{ArgusClient.Result result=new ArgusClient().fetchOne(id,cookies);runOnUiThread(()->{
+                    if(isFinishing()||isDestroyed())return;testing=false;
+                    String summary=(result.http==0?"HTTP未取得":"HTTP "+result.http)+" · "+result.message;
+                    info(summary);
+                    if(result.post!=null){
+                        ScrollView scroll=new ScrollView(this);TextView text=new TextView(this);text.setPadding(dp(16),dp(12),dp(16),dp(12));text.setTextIsSelectable(true);text.setText(result.post.toString());scroll.addView(text);
+                        new AlertDialog.Builder(this).setTitle(summary).setView(scroll).setPositiveButton("閉じる",null).show();
+                    }
+                });},"argus-one-post").start();
+            }).show();
+    }
     private void confirmClear(){
-        if(web==null||clearing)return;
+        if(web==null||clearing||testing)return;
         new AlertDialog.Builder(this).setTitle("ARGUS専用セッションを消去")
             .setMessage("端末内のARGUS専用Cookie・Webデータを削除します。他のモジュールの履歴は変更しません。X側の全セッション失効は行いません。")
             .setNegativeButton("取消",null).setPositiveButton("消去",(d,w)->{
