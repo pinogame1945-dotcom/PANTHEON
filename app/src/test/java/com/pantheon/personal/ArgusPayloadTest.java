@@ -14,9 +14,12 @@ public class ArgusPayloadTest {
         assertEquals("sample",ArgusPayload.post(tweet("1",false)).getString("full_text"));
         assertNull(ArgusPayload.post(tweet("1",true)));
         assertNull(ArgusPayload.post(new JSONObject()));
+        assertEquals("public",ArgusPayload.post(tweet("1",false)).getString("visibility"));
+        assertEquals("unknown",ArgusPayload.visibility(new JSONObject()));
     }
     @Test public void pageAndCursor()throws Exception{
         JSONArray entries=new JSONArray().put(entry(tweet("1",false))).put(entry(tweet("1",false))).put(entry(tweet("2",true)));
+        entries.put(new JSONObject().put("promotedMetadata",new JSONObject()).put("content",entry(tweet("3",false)).getJSONObject("content")));
         entries.put(new JSONObject().put("content",new JSONObject().put("cursorType","Bottom").put("value","next")));
         JSONArray ins=new JSONArray().put(new JSONObject().put("type","TimelineAddEntries").put("entries",entries));
         JSONObject root=new JSONObject().put("data",new JSONObject().put("search_by_raw_query",new JSONObject().put("search_timeline",new JSONObject().put("timeline",new JSONObject().put("instructions",ins)))));

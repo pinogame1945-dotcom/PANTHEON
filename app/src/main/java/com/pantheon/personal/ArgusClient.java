@@ -39,7 +39,7 @@ final class ArgusClient {
     static final class Failure extends IOException {final int http;Failure(int h,String m){super(m);http=h;}}
     static String id(String value){
         String s=value==null?"":value.trim();if(s.matches("[0-9]{1,20}"))return s;
-        return ArgusRules.postId(s);
+        String extracted=ArgusRules.postId(s);return extracted.matches("[0-9]{1,20}")?extracted:"";
     }
     static boolean safeAsset(URI u){return "https".equalsIgnoreCase(u.getScheme())&&"abs.twimg.com".equalsIgnoreCase(u.getHost())&&u.getUserInfo()==null&&(u.getPort()==-1||u.getPort()==443)&&u.getPath()!=null&&u.getPath().endsWith(".js");}
     private static String csrf(String cookies){

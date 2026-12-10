@@ -96,7 +96,6 @@ public final class ArgusWebActivity extends Activity {
             .setView(input).setNegativeButton("取消",null).setPositiveButton("実行",(dialog,which)->{
                 String value=ArgusClient.validate(KINDS[type],input.getText().toString());
                 if(value.isEmpty()){info("入力形式が不正です");return;}
-                lastCursor="";pageNumber=0;nextPage.setEnabled(false);
                 runFetch(KINDS[type],value,"");
             }).show();
     }
@@ -106,6 +105,7 @@ public final class ArgusWebActivity extends Activity {
         long now=System.currentTimeMillis(),until=guard.getLong("until",0);
         if(now<until){info("通信待機中：あと "+((until-now+999)/1000)+" 秒");return;}
         if(!guard.edit().putLong("until",ArgusFetchGuard.deadline(now,ArgusFetchGuard.MIN_INTERVAL)).commit()){info("通信制御を保存できません");return;}
+        if(cursor.isEmpty()){lastCursor="";pageNumber=0;}
         String apiCookies=ArgusClient.session(),webCookies=ArgusClient.webSession();
         testing=true;nextPage.setEnabled(false);info("取得試験を実行中…");
         new Thread(()->{

@@ -14,6 +14,12 @@ final class ArgusPayload {
         JSONObject legacy=at(u,"legacy"),privacy=at(u,"privacy");
         return (legacy!=null&&legacy.optBoolean("protected"))||(privacy!=null&&privacy.optBoolean("protected"))||(u!=null&&u.optBoolean("protected"));
     }
+    static String visibility(JSONObject u){
+        if(protectedUser(u))return "protected";
+        JSONObject legacy=at(u,"legacy"),privacy=at(u,"privacy");
+        if((legacy!=null&&Boolean.FALSE.equals(legacy.opt("protected")))||(privacy!=null&&Boolean.FALSE.equals(privacy.opt("protected")))||(u!=null&&Boolean.FALSE.equals(u.opt("protected"))))return "public";
+        return "unknown";
+    }
     static JSONObject user(JSONObject u)throws JSONException{
         if(u==null||protectedUser(u)||"UserUnavailable".equals(u.optString("__typename")))return null;
         String id=u.optString("rest_id");if(!id.matches("[0-9]{1,20}"))return null;
@@ -21,7 +27,7 @@ final class ArgusPayload {
         String name=core==null?"":core.optString("screen_name");
         if(name.isEmpty()&&legacy!=null)name=legacy.optString("screen_name");
         if(!name.matches("[A-Za-z0-9_]{1,15}"))return null;
-        JSONObject out=new JSONObject().put("id",id).put("screen_name",name);
+        JSONObject out=new JSONObject().put("id",id).put("screen_name",name).put("visibility",visibility(u));
         if(core!=null)copy(core,out,"name","created_at");
         if(legacy!=null){if(!out.has("name"))copy(legacy,out,"name");copy(legacy,out,"description","followers_count","friends_count","statuses_count");}
         return out;
@@ -42,12 +48,13 @@ final class ArgusPayload {
         if(longText!=null&&!longText.optString("text").isEmpty())out.put("full_text",longText.optString("text"));
         JSONObject user=user(u);
         if(user!=null){out.put("author",user.optString("screen_name")).put("author_id",user.optString("id"));}
+        out.put("visibility",visibility(u));
         out.put("url","https://x.com/i/web/status/"+id);
         return out;
     }
     static final class Page {
         final JSONArray posts=new JSONArray();final Set<String> seen=new HashSet<>();String cursor="";int skipped=0;
-        void add(JSONObject p){if(p==null){skipped++;return;}if(posts.length()<LIMIT&&seen.add(p.optString("id")))posts.put(p);}
+        void add(JSONObject p){if(p==null){skipped++;return;}if(!seen.add(p.optString("id")))return;if(posts.length()<LIMIT)posts.put(p);else skipped++;}
     }
     static Page timeline(JSONObject root,boolean search)throws JSONException{
         JSONArray ins;
@@ -76,10 +83,10 @@ final class ArgusPayload {
     }
     private static void entry(JSONObject node,Page p,int depth)throws JSONException{
         if(node==null||depth>4)return;
+        if(node.has("promotedMetadata")&&!node.isNull("promotedMetadata"))return;
         JSONObject item=node.optJSONObject("item");if(item!=null)entry(item,p,depth+1);
         JSONObject content=node.optJSONObject("content");if(content!=null)entry(content,p,depth+1);
         JSONObject ic=node.optJSONObject("itemContent");if(ic!=null)entry(ic,p,depth+1);
-        if(node.has("promotedMetadata")&&!node.isNull("promotedMetadata"))return;
         JSONObject tweet=at(node,"tweet_results","result");if(tweet==null)tweet=at(node,"tweetResult","result");
         if(tweet!=null)p.add(post(tweet));
         JSONObject cursor=at(node,"operation","cursor");if(cursor==null)cursor=node;
