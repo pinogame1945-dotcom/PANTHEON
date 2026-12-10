@@ -41,6 +41,7 @@
         </service>
         <activity android:name=".GateStatsActivity" android:exported="false"/>
         <service android:name=".GateCollectJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
+        <activity android:name=".ArgusActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
         <activity android:name=".GateActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
         <activity android:name=".AtlasActivity" android:exported="false"/>
         <activity android:name=".MemoriaActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>

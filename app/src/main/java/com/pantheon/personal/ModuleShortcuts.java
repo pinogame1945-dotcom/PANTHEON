@@ -28,6 +28,7 @@ final class ModuleShortcuts {
         new Entry("chronos","CHRONOS","CH",ChronosActivity.class,0xff33798e),
         new Entry("atlas","ATLAS","AT",AtlasActivity.class,0xff41846e),
         new Entry("gate","GATE","GT",GateActivity.class,0xff166b66),
+        new Entry("argus","ARGUS","AR",ArgusActivity.class,0xff166b66),
         new Entry("gate_stats","GATE 統計","▥",GateStatsActivity.class,0xff166b66),
         new Entry("nexus","NEXUS","AI",NexusActivity.class,0xff395a9b),
         new Entry("inbox","INBOX","IN",InboxActivity.class,0xff486d9d)

@@ -329,6 +329,7 @@ public class MainActivity extends Activity {
         chronosModule(body);
         atlasModule(body);
         gateModule(body);
+        argusModule(body);
         nexusModule(body);
         inboxModule(body);
     }
@@ -397,6 +398,20 @@ public class MainActivity extends Activity {
         weight(r,words);r.addView(txt("›",27,muted,false));add(c,r,-2);
         clickable(c,0x25000000,24,()->{
             android.content.Intent i=new android.content.Intent(this,MemoriaActivity.class);
+            i.putExtra("dawn",dawn);startActivity(i);
+        });
+    }
+    private void argusModule(LinearLayout parent) {
+        LinearLayout c=card(parent),r=row();
+        TextView icon=txt("AR",19,0xffa5e8d3,true);
+        icon.setGravity(Gravity.CENTER);
+        r.addView(icon,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        LinearLayout words=column();words.setPadding(dp(14),0,dp(4),0);
+        add(words,txt("ARGUS",18,white,true),-2);space(words,5);
+        add(words,txt("X · 情報監視・保存",12,muted,false),-2);
+        weight(r,words);r.addView(txt("›",27,muted,false));add(c,r,-2);
+        clickable(c,0x25000000,24,()->{
+            android.content.Intent i=new android.content.Intent(this,ArgusActivity.class);
             i.putExtra("dawn",dawn);startActivity(i);
         });
     }
@@ -514,6 +529,7 @@ public class MainActivity extends Activity {
         chronosModule(body);
         atlasModule(body);
         gateModule(body);
+        argusModule(body);
         nexusModule(body);
         inboxModule(body);
     }
