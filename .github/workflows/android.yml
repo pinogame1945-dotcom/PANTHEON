@@ -40,7 +40,7 @@ jobs:
               with open(os.environ["GITHUB_ENV"], "a") as f:
                   f.write("PANTHEON_KEYSTORE_PATH=" + path + "\n")
                   f.write("PANTHEON_KEYSTORE_PASSWORD=" + password + "\n")
-                  f.write("APK_ARTIFACT=PANTHEON-v0.43.0-signed\n")
+                  f.write("APK_ARTIFACT=PANTHEON-v0.44.0-signed\n")
           PY
       - name: Test routine scheduling
         run: |
@@ -102,11 +102,11 @@ jobs:
           java -Djava.awt.headless=true -cp "$RUNNER_TEMP/weather-tests" com.pantheon.personal.WeatherRenderTest "$RUNNER_TEMP/weather-preview"
       - uses: actions/upload-artifact@v4
         with:
-          name: PANTHEON-v0.43.0-weather-preview
+          name: PANTHEON-v0.44.0-weather-preview
           path: ${{ runner.temp }}/weather-preview/*.png
           if-no-files-found: error
       - name: Build APK
-        run: gradle --no-daemon :app:assembleDebug
+        run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
       - name: Verify APK signature
         run: |
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk

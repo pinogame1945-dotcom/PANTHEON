@@ -17,7 +17,7 @@ client=(src/'ArgusClient.java').read_text()
 assert 'setInstanceFollowRedirects(false)' in client
 assert 'CookieManager.getInstance().getCookie(API)' in client
 assert 'Log.' not in client and 'System.out' not in client
-assert 'if(code!=200)return' in client
+assert 'if(code!=200)throw new Failure' in client
 assert 'API 1件取得試験' in s
 print('ARGUS single request static checks PASS')
 
@@ -34,3 +34,7 @@ assert 'home?ArgusPublicRedirect.next' in client
 assert 'diagnostic.followed()' in client
 assert 'setInstanceFollowRedirects(false)' in client
 print('ARGUS redirect scope checks PASS')
+
+assert 'ArgusPayload.timeline' in client and 'ArgusFetchGuard.delayFor' in s
+assert 'pageNumber<3' in s and 'argus_fetch_guard' in s
+print('ARGUS manual fetch scope checks PASS')

@@ -15,7 +15,10 @@ public final class ArgusWebActivity extends Activity {
     private static boolean profileConfigured=false;
     private WebView web;
     private TextView status;
-    private String lastDiagnostic;
+    private String lastDiagnostic,lastKind,lastInput,lastCursor="";
+    private int pageNumber=0;
+    private Button nextPage;
+    private static final String[] KINDS={"post","profile","timeline","search"};
     private boolean failed=false, clearing=false, testing=false;
     private int base=0xff102c60;
     private static final int WHITE=0xfff7f8ff;
@@ -43,8 +46,14 @@ public final class ArgusWebActivity extends Activity {
         row.addView(button("消去",this::confirmClear),new LinearLayout.LayoutParams(0,dp(48),1));
         root.addView(web,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout trial=new LinearLayout(this);root.addView(trial);
-        trial.addView(button("API 1件取得試験",this::testPost),new LinearLayout.LayoutParams(0,dp(48),1));
+        trial.addView(button("API 1件取得試験",()->selectFetch(0)),new LinearLayout.LayoutParams(0,dp(48),1));
         trial.addView(button("診断結果",this::showDiagnostic),new LinearLayout.LayoutParams(0,dp(48),1));
+        LinearLayout fetchRow=new LinearLayout(this);root.addView(fetchRow);
+        fetchRow.addView(button("プロフィール",()->selectFetch(1)),new LinearLayout.LayoutParams(0,dp(48),1));
+        fetchRow.addView(button("投稿一覧",()->selectFetch(2)),new LinearLayout.LayoutParams(0,dp(48),1));
+        fetchRow.addView(button("検索",()->selectFetch(3)),new LinearLayout.LayoutParams(0,dp(48),1));
+        nextPage=button("次のページ",()->{if(lastKind!=null&&!lastCursor.isEmpty()&&pageNumber<3)runFetch(lastKind,lastInput,lastCursor);});
+        nextPage.setEnabled(false);root.addView(nextPage,new LinearLayout.LayoutParams(-1,dp(44)));
         WebSettings s=web.getSettings();
         s.setJavaScriptEnabled(true); // Required for X's own login page; no app-injected JavaScript.
         s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);
@@ -78,26 +87,46 @@ public final class ArgusWebActivity extends Activity {
         else info("Xのページを表示中。認証結果は未確定です。");
     }
     private void load(String url){if(web!=null&&!clearing&&ArgusWebPolicy.allowed(url)){failed=false;web.loadUrl(url);}}
-    private void testPost(){
+    private void selectFetch(int type){
         if(web==null||clearing||testing||failed)return;
-        EditText input=new EditText(this);input.setSingleLine(true);input.setHint("投稿URL または 投稿ID");
-        new AlertDialog.Builder(this).setTitle("X API · 1件取得試験")
-            .setMessage("現在のログインセッションを使い、指定した投稿1件のみ読み取りを試します。拒否された場合は停止します。")
-            .setView(input).setNegativeButton("取消",null).setPositiveButton("実行",(d,w)->{
-                String id=ArgusClient.id(input.getText().toString());
-                if(id.isEmpty()){info("投稿IDが不正です");return;}
-                String cookies=ArgusClient.session();testing=true;info("1件取得試験を実行中…");
-                new Thread(()->{ArgusClient client=new ArgusClient();ArgusClient.Result result=client.fetchOne(id,cookies);String report=client.diagnostic(result);runOnUiThread(()->{
-                    if(isFinishing()||isDestroyed())return;testing=false;
-                    String summary=(result.http==0?"HTTP未取得":"HTTP "+result.http)+" · "+result.message;
-                    info(summary);lastDiagnostic=report;
-                    if(result.post==null)showDiagnostic();
-                    if(result.post!=null){
-                        ScrollView scroll=new ScrollView(this);TextView text=new TextView(this);text.setPadding(dp(16),dp(12),dp(16),dp(12));text.setTextIsSelectable(true);text.setText(result.post.toString());scroll.addView(text);
-                        new AlertDialog.Builder(this).setTitle(summary).setView(scroll).setPositiveButton("閉じる",null).show();
-                    }
-                });},"argus-one-post").start();
+        String[] names={"投稿1件","プロフィール","アカウント投稿一覧","キーワード検索"};
+        EditText input=new EditText(this);input.setSingleLine(true);input.setHint(type==0?"投稿URL または 投稿ID":type==3?"検索キーワード":"@ユーザー名");
+        new AlertDialog.Builder(this).setTitle("X API · "+names[type])
+            .setMessage("手動取得のみ。投稿一覧・検索は1ページ最大10件です。アクセス制限時は停止します。")
+            .setView(input).setNegativeButton("取消",null).setPositiveButton("実行",(dialog,which)->{
+                String value=ArgusClient.validate(KINDS[type],input.getText().toString());
+                if(value.isEmpty()){info("入力形式が不正です");return;}
+                lastCursor="";pageNumber=0;nextPage.setEnabled(false);
+                runFetch(KINDS[type],value,"");
             }).show();
+    }
+    private void runFetch(String kind,String input,String cursor){
+        if(web==null||clearing||testing||failed)return;
+        android.content.SharedPreferences guard=getSharedPreferences("argus_fetch_guard",MODE_PRIVATE);
+        long now=System.currentTimeMillis(),until=guard.getLong("until",0);
+        if(now<until){info("通信待機中：あと "+((until-now+999)/1000)+" 秒");return;}
+        if(!guard.edit().putLong("until",ArgusFetchGuard.deadline(now,ArgusFetchGuard.MIN_INTERVAL)).commit()){info("通信制御を保存できません");return;}
+        String apiCookies=ArgusClient.session(),webCookies=ArgusClient.webSession();
+        testing=true;nextPage.setEnabled(false);info("取得試験を実行中…");
+        new Thread(()->{
+            ArgusClient client=new ArgusClient();ArgusClient.Result result=client.fetch(kind,input,cursor,apiCookies,webCookies);
+            String report=client.diagnostic(result);
+            long finished=System.currentTimeMillis();
+            guard.edit().putLong("until",ArgusFetchGuard.deadline(finished,ArgusFetchGuard.delayFor(result.http,result.retryAfter,finished))).commit();
+            runOnUiThread(()->{
+                if(isFinishing()||isDestroyed())return;testing=false;
+                String summary=(result.http==0?"HTTP未取得":"HTTP "+result.http)+" · "+result.message;
+                info(summary);lastDiagnostic=report;
+                if(result.post==null){lastCursor="";showDiagnostic();return;}
+                lastKind=kind;lastInput=input;lastCursor=result.cursor;pageNumber++;
+                nextPage.setEnabled(!lastCursor.isEmpty()&&pageNumber<3);
+                ScrollView scroll=new ScrollView(this);TextView text=new TextView(this);
+                text.setPadding(dp(16),dp(12),dp(16),dp(12));text.setTextIsSelectable(true);
+                try{text.setText(result.post.toString(2));}catch(org.json.JSONException ex){text.setText(result.post.toString());}
+                scroll.addView(text);
+                new AlertDialog.Builder(this).setTitle(summary).setView(scroll).setPositiveButton("閉じる",null).show();
+            });
+        },"argus-fetch").start();
     }
     private void showDiagnostic(){
         if(testing){info("試験実行中です");return;}
@@ -110,7 +139,7 @@ public final class ArgusWebActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("ARGUS専用セッションを消去")
             .setMessage("端末内のARGUS専用Cookie・Webデータを削除します。他のモジュールの履歴は変更しません。X側の全セッション失効は行いません。")
             .setNegativeButton("取消",null).setPositiveButton("消去",(d,w)->{
-                clearing=true;lastDiagnostic=null;web.stopLoading();info("消去中…");
+                clearing=true;lastDiagnostic=null;lastCursor="";lastKind=null;lastInput=null;pageNumber=0;nextPage.setEnabled(false);web.stopLoading();info("消去中…");
                 CookieManager.getInstance().removeAllCookies(done->{
                     if(isFinishing()||isDestroyed()||web==null)return;
                     CookieManager.getInstance().flush();WebStorage.getInstance().deleteAllData();web.clearCache(true);web.clearHistory();clearing=false;load(LOGIN);
