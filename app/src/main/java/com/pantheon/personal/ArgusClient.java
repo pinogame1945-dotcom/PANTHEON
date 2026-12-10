@@ -16,8 +16,8 @@ final class ArgusClient {
     private static final String HOME="https://x.com/home";
     private static final String UA="Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0 Mobile Safari/537.36";
     private static final Pattern ENTRY=Pattern.compile("[\"'](https://abs\\.twimg\\.com/[^\"']+/entry-client[\\w-]*\\.js)[\"']");
-    private static final Pattern IMPORT=Pattern.compile("from\\s*[\"'\x60]([./\\w-]+\\.js)[\"'\x60]");
-    private static final Pattern SIGN=Pattern.compile("import\\(\\s*[\"'\x60]([./\\w-]+\\.js)[\"'\x60]\\s*\\)\\.then\\(\\s*\\(?(\\w+)\\)?\\s*=>\\s*\\2\\.default\\(\\)\\s*\\)");
+    private static final Pattern IMPORT=Pattern.compile("from\\s*[\"'`]([./\\w-]+\\.js)[\"'`]");
+    private static final Pattern SIGN=Pattern.compile("import\\(\\s*[\"'`]([./\\w-]+\\.js)[\"'`]\\s*\\)\\.then\\(\\s*\\(?(\\w+)\\)?\\s*=>\\s*\\2\\.default\\(\\)\\s*\\)");
     // The web client application identifier is public browser code, not an account credential.
     private static final Pattern PUBLIC_ID=Pattern.compile("AAAAA[A-Za-z0-9%_-]{50,180}");
     private static final int MAX_ASSETS=24,MAX_ASSET_BYTES=3*1024*1024,MAX_TOTAL=16*1024*1024;
