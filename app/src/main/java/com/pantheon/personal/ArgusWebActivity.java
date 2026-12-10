@@ -2,6 +2,7 @@ package com.pantheon.personal;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Intent;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.WindowManager;
@@ -14,6 +15,7 @@ public final class ArgusWebActivity extends Activity {
     private static boolean profileConfigured=false;
     private WebView web;
     private TextView status;
+    private String lastDiagnostic;
     private boolean failed=false, clearing=false, testing=false;
     private int base=0xff102c60;
     private static final int WHITE=0xfff7f8ff;
@@ -40,7 +42,9 @@ public final class ArgusWebActivity extends Activity {
         row.addView(button("ホーム確認",()->load(HOME)),new LinearLayout.LayoutParams(0,dp(48),1));
         row.addView(button("消去",this::confirmClear),new LinearLayout.LayoutParams(0,dp(48),1));
         root.addView(web,new LinearLayout.LayoutParams(-1,0,1));
-        root.addView(button("API 1件取得試験",this::testPost),new LinearLayout.LayoutParams(-1,dp(48)));
+        LinearLayout trial=new LinearLayout(this);root.addView(trial);
+        trial.addView(button("API 1件取得試験",this::testPost),new LinearLayout.LayoutParams(0,dp(48),1));
+        trial.addView(button("診断結果",this::showDiagnostic),new LinearLayout.LayoutParams(0,dp(48),1));
         WebSettings s=web.getSettings();
         s.setJavaScriptEnabled(true); // Required for X's own login page; no app-injected JavaScript.
         s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);
@@ -83,10 +87,11 @@ public final class ArgusWebActivity extends Activity {
                 String id=ArgusClient.id(input.getText().toString());
                 if(id.isEmpty()){info("投稿IDが不正です");return;}
                 String cookies=ArgusClient.session();testing=true;info("1件取得試験を実行中…");
-                new Thread(()->{ArgusClient.Result result=new ArgusClient().fetchOne(id,cookies);runOnUiThread(()->{
+                new Thread(()->{ArgusClient client=new ArgusClient();ArgusClient.Result result=client.fetchOne(id,cookies);String report=client.diagnostic(result);runOnUiThread(()->{
                     if(isFinishing()||isDestroyed())return;testing=false;
                     String summary=(result.http==0?"HTTP未取得":"HTTP "+result.http)+" · "+result.message;
-                    info(summary);
+                    info(summary);lastDiagnostic=report;
+                    if(result.post==null)showDiagnostic();
                     if(result.post!=null){
                         ScrollView scroll=new ScrollView(this);TextView text=new TextView(this);text.setPadding(dp(16),dp(12),dp(16),dp(12));text.setTextIsSelectable(true);text.setText(result.post.toString());scroll.addView(text);
                         new AlertDialog.Builder(this).setTitle(summary).setView(scroll).setPositiveButton("閉じる",null).show();
@@ -94,12 +99,18 @@ public final class ArgusWebActivity extends Activity {
                 });},"argus-one-post").start();
             }).show();
     }
+    private void showDiagnostic(){
+        if(testing){info("試験実行中です");return;}
+        Intent i=new Intent(this,ArgusDiagnosticActivity.class);
+        i.putExtra("report",lastDiagnostic==null?"まだ診断結果がありません。API試験を実行してください。":lastDiagnostic);
+        i.putExtra("dawn",getIntent().getBooleanExtra("dawn",false));startActivity(i);
+    }
     private void confirmClear(){
         if(web==null||clearing||testing)return;
         new AlertDialog.Builder(this).setTitle("ARGUS専用セッションを消去")
             .setMessage("端末内のARGUS専用Cookie・Webデータを削除します。他のモジュールの履歴は変更しません。X側の全セッション失効は行いません。")
             .setNegativeButton("取消",null).setPositiveButton("消去",(d,w)->{
-                clearing=true;web.stopLoading();info("消去中…");
+                clearing=true;lastDiagnostic=null;web.stopLoading();info("消去中…");
                 CookieManager.getInstance().removeAllCookies(done->{
                     if(isFinishing()||isDestroyed()||web==null)return;
                     CookieManager.getInstance().flush();WebStorage.getInstance().deleteAllData();web.clearCache(true);web.clearHistory();clearing=false;load(LOGIN);

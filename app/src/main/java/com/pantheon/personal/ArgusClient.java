@@ -22,6 +22,8 @@ final class ArgusClient {
     private static final Pattern PUBLIC_ID=Pattern.compile("AAAAA[A-Za-z0-9%_-]{50,180}");
     private static final int MAX_ASSETS=24,MAX_ASSET_BYTES=3*1024*1024,MAX_TOTAL=16*1024*1024;
     private int fetched=0,total=0;
+    private final ArgusDiagnostic diagnostic=new ArgusDiagnostic();
+    String diagnostic(Result result){return diagnostic.report(result.http,result.post!=null);}
     static final class Result {final int http;final String message;final JSONObject post;Result(int h,String m,JSONObject p){http=h;message=m;post=p;}}
     static final class Failure extends IOException {final int http;Failure(int h,String m){super(m);http=h;}}
     static String id(String value){
@@ -45,9 +47,10 @@ final class ArgusClient {
     private String publicText(URI u)throws IOException{
         if(!HOME.equals(u.toString())&&!safeAsset(u))throw new Failure(0,"公開アセットURLの形式が変わりました");
         if(++fetched>MAX_ASSETS||total>=MAX_TOTAL)throw new Failure(0,"公開アセット取得上限");
+        diagnostic.begin(HOME.equals(u.toString())?"公開ホーム取得":"公開アセット取得",u);
         HttpsURLConnection c=connection(u.toString());
         try{
-            int code=c.getResponseCode();if(code!=200)throw new Failure(code,"公開クライアント情報の取得を停止しました");
+            int code=c.getResponseCode();diagnostic.response(code,u,c.getHeaderField("Location"));if(code!=200)throw new Failure(code,"公開クライアント情報の取得を停止しました");
             String data=BoundedResponse.readText(c.getInputStream(),Math.min(MAX_ASSET_BYTES,MAX_TOTAL-total),"empty","too large");
             total+=data.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;return data;
         }finally{c.disconnect();}
@@ -77,9 +80,11 @@ final class ArgusClient {
                 if(signModule==null){Matcher m=SIGN.matcher(module);if(m.find())signModule=publicText(u.resolve(m.group(1)));}
             }
             if(bearer==null||signModule==null)return new Result(0,"公開クライアント識別情報またはリクエスト形式を取得できません",null);
+            diagnostic.phase("リクエスト準備");
             ArgusTransaction transaction=ArgusTransaction.fromSources(html,signModule);
             JSONObject vars=new JSONObject().put("tweetId",id).put("withCommunity",false).put("includePromotedContent",false).put("withVoice",false);
             String url=API+"?variables="+Uri.encode(vars.toString())+"&features="+Uri.encode(FEATURES);
+            diagnostic.begin("投稿API通信",URI.create(API));
             HttpsURLConnection c=connection(url);
             try{
                 c.setRequestProperty("Authorization",bearer);
@@ -92,7 +97,9 @@ final class ArgusClient {
                 c.setRequestProperty("Accept","application/json");
                 c.setRequestProperty("Origin","https://x.com");c.setRequestProperty("Referer","https://x.com/");
                 int code=c.getResponseCode();
+                diagnostic.response(code,URI.create(API),c.getHeaderField("Location"));
                 if(code!=200)return new Result(code,"Xが通信を受理しませんでした。再試行なし",null);
+                diagnostic.phase("投稿JSON解析");
                 String raw=BoundedResponse.readText(c.getInputStream(),2*1024*1024,"empty","too large");
                 JSONObject root=new JSONObject(raw),data=root.optJSONObject("data"),tr=data==null?null:data.optJSONObject("tweetResult");
                 JSONObject tweet=tr==null?null:tr.optJSONObject("result");

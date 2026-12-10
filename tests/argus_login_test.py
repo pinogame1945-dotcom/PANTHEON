@@ -20,3 +20,12 @@ assert 'Log.' not in client and 'System.out' not in client
 assert 'if(code!=200)return' in client
 assert 'API 1件取得試験' in s
 print('ARGUS single request static checks PASS')
+
+ui=(src/'ArgusDiagnosticActivity.java').read_text()
+assert 'FLAG_SECURE' not in ui and 'WebView' not in ui and 'CookieManager' not in ui
+assert 'setPrimaryClip' in ui
+assert 'i.putExtra("report",lastDiagnostic' in s
+assert 'diagnostic.response' in client
+screen=next(e for e in app.findall("activity") if e.get(ns+"name")==".ArgusDiagnosticActivity")
+assert screen.get(ns+"exported")=="false"
+print("ARGUS diagnostic isolation checks PASS")
