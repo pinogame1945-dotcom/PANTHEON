@@ -29,3 +29,8 @@ assert 'diagnostic.response' in client
 screen=next(e for e in app.findall("activity") if e.get(ns+"name")==".ArgusDiagnosticActivity")
 assert screen.get(ns+"exported")=="false"
 print("ARGUS diagnostic isolation checks PASS")
+
+assert 'home?ArgusPublicRedirect.next' in client
+assert 'diagnostic.followed()' in client
+assert 'setInstanceFollowRedirects(false)' in client
+print('ARGUS redirect scope checks PASS')

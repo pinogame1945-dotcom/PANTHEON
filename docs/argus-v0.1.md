@@ -13,3 +13,6 @@ Uses the current X web session only for one manually specified post request. Rec
 
 ## v0.42.0: shareable diagnostics
 Adds a non-exported screenshot-enabled diagnostic activity that receives only a sanitized report, not post content or session data. Login and post preview retain FLAG_SECURE. Report records the request phase, HTTP code and recognized first-party redirect route; query, fragment, credentials, unknown paths and external hosts are hidden. No request, redirect, authentication or retry behavior changes. Diagnostics are in memory; copy is explicit. Build/device verification pending.
+
+## v0.43.0: bounded public home navigation and diagnostic history
+Only unauthenticated HTTPS x.com /home and / redirects are permitted, with strict same-host, no query/fragment/userinfo, loop detection and two-hop ceiling. Login, access-control, unknown paths, external hosts, asset redirects and all API redirects remain blocked. No change to authentication or API request logic. Shareable diagnostics retain bounded sanitized response history and fixed outcome reasons, never response content or arbitrary exception messages. Public page content-type guard and unit tests added. No claim of live API success.

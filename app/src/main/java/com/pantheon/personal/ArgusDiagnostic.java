@@ -2,11 +2,15 @@ package com.pantheon.personal;
 
 import java.net.URI;
 import java.util.Locale;
+import java.util.ArrayList;
 
 /** Shareable diagnostic metadata only. Never accepts credentials or response bodies. */
 final class ArgusDiagnostic {
     private String stage="セッション確認", target="なし", redirect="なし";
-    private int http=0;
+    private int http=0, followed=0;
+    private final ArrayList<String> history=new ArrayList<>();
+    void followed(){followed++;}
+    private void record(String entry){if(history.size()<32)history.add(entry);}
     void begin(String stage,URI uri){
         this.stage=stage;target=safeRoute(uri);redirect="なし";http=0;
     }
@@ -14,10 +18,11 @@ final class ArgusDiagnostic {
     void response(int code,URI source,String location){
         http=code;
         if(code>=300&&code<400){
-            if(location==null||location.isEmpty()){redirect="Location なし";return;}
-            try{redirect=safeRoute(source.resolve(location));}
+            if(location==null||location.isEmpty())redirect="Location なし";
+            else try{redirect=safeRoute(source.resolve(location));}
             catch(RuntimeException e){redirect="解析不能（非表示）";}
         }
+        record(stage+" | "+safeRoute(source)+" | HTTP "+code+(code>=300&&code<400?" → "+redirect:""));
     }
     static String safeRoute(URI uri){
         if(uri==null)return "なし";
@@ -35,10 +40,26 @@ final class ArgusDiagnostic {
         }
         return scheme.toLowerCase(Locale.ROOT)+"://"+host+path;
     }
-    String report(int resultHttp,boolean success){
-        return "ARGUS 通信診断 v0.42.0\n段階: "+stage+"\n通信先: "+target+
+    private static String safeReason(String m){
+        if(m==null||m.isEmpty())return "なし";
+        // Result messages are fixed application strings. Do not relay arbitrary exception text.
+        switch(m){
+            case "投稿IDが不正です":case "API宛先で利用できるログインセッションがありません":
+            case "公開アセットURLの形式が変わりました":case "公開アセット取得上限":
+            case "許可対象外または循環する転送で停止":case "公開ページの通信を停止しました":
+            case "公開ページの応答形式がHTMLではありません":case "公開クライアントの入口が見つかりません":
+            case "公開クライアント識別情報またはリクエスト形式を取得できません":
+            case "Xが通信を受理しませんでした。再試行なし":case "JSON応答あり。ただし指定投稿の取得は確認できません":
+            case "指定投稿の本文データがありません":case "指定投稿1件を取得しました":return m;
+            default:return "通信・解析エラー（詳細非表示）";
+        }
+    }
+    String report(int resultHttp,boolean success){return report(resultHttp,success,"");}
+    String report(int resultHttp,boolean success,String message){
+        return "ARGUS 通信診断 v0.43.0\n段階: "+stage+"\n通信先: "+target+
                 "\nHTTP: "+(http==0?"未取得":Integer.toString(http))+
                 "\n転送先: "+redirect+"\n最終結果: "+(success?"投稿取得成功":resultHttp==0?"処理停止（HTTP結果なし）":"HTTP "+resultHttp+"（投稿取得未確認）")+
-                "\n転送追跡: なし\n機密情報・投稿本文: 非表示";
+                "\n停止理由: "+safeReason(message)+"\n公開ホーム転送追跡: "+followed+"回（API転送なし）"+
+                "\n通信履歴:\n"+(history.isEmpty()?"なし":String.join("\n",history))+"\n機密情報・投稿本文: 非表示";
     }
 }

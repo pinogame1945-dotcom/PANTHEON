@@ -40,7 +40,7 @@ jobs:
               with open(os.environ["GITHUB_ENV"], "a") as f:
                   f.write("PANTHEON_KEYSTORE_PATH=" + path + "\n")
                   f.write("PANTHEON_KEYSTORE_PASSWORD=" + password + "\n")
-                  f.write("APK_ARTIFACT=PANTHEON-v0.42.0-signed\n")
+                  f.write("APK_ARTIFACT=PANTHEON-v0.43.0-signed\n")
           PY
       - name: Test routine scheduling
         run: |
@@ -75,6 +75,8 @@ jobs:
           python3 tests/argus_login_test.py
           javac -d "$RUNNER_TEMP/argus-tests" app/src/main/java/com/pantheon/personal/ArgusDiagnostic.java tests/ArgusDiagnosticTest.java
           java -cp "$RUNNER_TEMP/argus-tests" com.pantheon.personal.ArgusDiagnosticTest
+          javac -d "$RUNNER_TEMP/argus-tests" app/src/main/java/com/pantheon/personal/ArgusPublicRedirect.java tests/ArgusPublicRedirectTest.java
+          java -cp "$RUNNER_TEMP/argus-tests" com.pantheon.personal.ArgusPublicRedirectTest
       - name: Test inbox synchronization and retention
         run: |
           mkdir -p "$RUNNER_TEMP/quality-tests"
@@ -100,7 +102,7 @@ jobs:
           java -Djava.awt.headless=true -cp "$RUNNER_TEMP/weather-tests" com.pantheon.personal.WeatherRenderTest "$RUNNER_TEMP/weather-preview"
       - uses: actions/upload-artifact@v4
         with:
-          name: PANTHEON-v0.42.0-weather-preview
+          name: PANTHEON-v0.43.0-weather-preview
           path: ${{ runner.temp }}/weather-preview/*.png
           if-no-files-found: error
       - name: Build APK
