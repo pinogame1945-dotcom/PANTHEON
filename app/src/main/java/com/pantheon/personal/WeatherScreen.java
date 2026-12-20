@@ -658,6 +658,7 @@ final class WeatherScreen {
             private boolean initialized=false;
             @Override public void onPageStarted(android.webkit.WebView view,String url,Bitmap favicon) {
                 super.onPageStarted(view,url,favicon);
+                if(RadarCapture.isRainSnowPage(url))RadarCapture.begin(url);
                 if(compact) {
                     initialized=false;
                     radarInitGeneration++;
@@ -670,6 +671,7 @@ final class WeatherScreen {
             }
             @Override public void onPageFinished(android.webkit.WebView view,String url) {
                 super.onPageFinished(view,url);
+                if(RadarCapture.isRainSnowPage(url))RadarCapture.scheduleFinish(view);
                 if(compact&&(url.startsWith("https://weathernews.jp/")||url.startsWith("https://www.weathernews.jp/"))){
                     if(!initialized){initialized=true;applyCompactRainSnow(view);}
                 }
@@ -681,6 +683,10 @@ final class WeatherScreen {
                         if(view==radarView&&token==radarInitGeneration)nudgeRadarSize(view,token);
                     },1600);
                 }
+            }
+            @Override public android.webkit.WebResourceResponse shouldInterceptRequest(android.webkit.WebView view,android.webkit.WebResourceRequest request) {
+                RadarCapture.observe(request); // diagnostic, observe only
+                return super.shouldInterceptRequest(view,request);
             }
             @Override public boolean shouldOverrideUrlLoading(android.webkit.WebView view,android.webkit.WebResourceRequest request) {
                 if(!request.isForMainFrame())return false;
