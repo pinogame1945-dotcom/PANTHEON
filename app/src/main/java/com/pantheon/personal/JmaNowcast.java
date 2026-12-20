@@ -185,9 +185,18 @@ final class JmaNowcast {
         JSONObject cur=forecast==null?null:forecast.optJSONObject("current");
         if(cur==null)return -1;
         int model=cur.optInt("weather_code",-1),l=level(forecast,now);
+        if(snowRadarFresh(forecast,now))return l>=5?75:l==4?73:71;
         if(l<1)return model;
         return reconcile(model,l,cur.optDouble("temperature_2m",Double.NaN),
             cur.optDouble("cloud_cover",Double.NaN),cur.optDouble("precipitation",Double.NaN));
+    }
+    static boolean snowRadarFresh(JSONObject forecast,long now){
+        long at=forecast==null?0:forecast.optLong("_pantheon_wni_snow_at",0);
+        return at>0&&now>=at&&now-at<=300000;
+    }
+    static boolean snowPixel(int argb){
+        int a=argb>>>24,r=(argb>>>16)&255,g=(argb>>>8)&255,b=argb&255;
+        return a==255&&r>=220&&r<=255&&g>=130&&g<=180&&b>=160&&b<=205&&r-g>=65&&b-g>=18&&b-g<=40;
     }
     static int reconcile(int model,int level,double temp,double cloud,double precipitation){
         boolean dry=model>=0&&model<=3||model==45||model==48;
