@@ -94,6 +94,7 @@ final class JmaNowcast {
     private static byte[] get(String url)throws IOException {
         HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
         try {
+            if(url.startsWith("https://tile.weathernews.jp/"))c.setInstanceFollowRedirects(false);
             c.setConnectTimeout(4000);c.setReadTimeout(4000);
             c.setRequestProperty("User-Agent","PANTHEON-Android/nowcast");
             if(c.getResponseCode()!=200)throw new IOException("HTTP "+c.getResponseCode());
@@ -108,6 +109,9 @@ final class JmaNowcast {
     // Preserve raw RGBA/palette transparency: white no-echo versus unpainted unknown.
     // Unknown colors and malformed PNGs fail closed.
     static int decode(byte[] png,int x,int y)throws IOException {
+        return decode(png,x,y,false);
+    }
+    static int decode(byte[] png,int x,int y,boolean wni)throws IOException {
         if(x<0||x>=256||y<0||y>=256)return -1;
         DataInputStream in=new DataInputStream(new ByteArrayInputStream(png));
         if(in.readLong()!=0x89504e470d0a1a0aL)return -1;
@@ -151,19 +155,27 @@ final class JmaNowcast {
                 }
                 if(j==y){
                     if(typeColor==6){
-                        int i=x*4;value=classify(((row[i]&255)<<16)|((row[i+1]&255)<<8)|(row[i+2]&255),row[i+3]&255);
+                        int i=x*4;value=tileColor(wni,((row[i]&255)<<16)|((row[i+1]&255)<<8)|(row[i+2]&255),row[i+3]&255);
                     }else{
                         int idx=depth==8?row[x]&255:((row[x/2]&255)>>(x%2==0?4:0))&15;
                         if(idx*3+2>=palette.length)return -1;
                         int i=idx*3;
-                        value=classify(((palette[i]&255)<<16)|((palette[i+1]&255)<<8)|(palette[i+2]&255),alpha!=null&&idx<alpha.length?alpha[idx]&255:255);
+                        value=tileColor(wni,((palette[i]&255)<<16)|((palette[i+1]&255)<<8)|(palette[i+2]&255),alpha!=null&&idx<alpha.length?alpha[idx]&255:255);
                     }
                 }
                 byte[] swap=previous;previous=row;row=swap;
             }
             if(z.read()!=-1)return -1;
         }
-        return value>=0&&value<10?value:-1;
+        return value>=0&&value<(wni?15:10)?value:-1;
+    }
+    // WNI analysis PNGs carry unblended legend RGB with partial alpha.
+    static int tileColor(boolean wni,int rgb,int alpha){
+        if(!wni)return classify(rgb,alpha);
+        if(alpha>0)for(int phase=0;phase<3;phase++)
+            for(int band=0;band<5;band++)
+                if(WNI_PALETTE[phase][band]==rgb)return phase*5+band;
+        return -1;
     }
     static int classify(int rgb,int alpha){
         if(alpha==0)return rgb==0xffffff?1:0;
@@ -181,24 +193,57 @@ final class JmaNowcast {
         if(obs==null||!fresh(obs.optLong("observed",0),now))return -1;
         int l=obs.optInt("level",-1);return l>=1&&l<=9?l:-1;
     }
+    static JSONObject latestAnalysis(JSONObject index,long now){
+        JSONArray tiles=index.optJSONArray("tile");
+        if(tiles==null||index.optInt("max_zoom",-1)!=9)return null;
+        JSONObject selected=null;
+        long latest=0;
+        for(int i=0;i<tiles.length();i++){
+            JSONObject t=tiles.optJSONObject(i);
+            if(t==null||!Boolean.FALSE.equals(t.opt("isForecast"))||!Boolean.FALSE.equals(t.opt("isPremium")))continue;
+            long seconds=t.optLong("tm",0);
+            if(seconds<=latest||seconds>now/1000||!fresh(seconds*1000,now))continue;
+            if(!t.optString("d").matches("https://tile[.]weathernews[.]jp/4/tile/rad_anl_ameyuki/[0-9]{4}/[0-9]{2}/[0-9]{2}/[0-9_-]+Tiles_[0-9]+"))continue;
+            latest=seconds;
+            selected=t;
+        }
+        return selected;
+    }
+    static int[] radarPixel(double lat,double lon){
+        double rad=Math.toRadians(lat),world=256.0*512;
+        return new int[]{(int)((lon+180)/360*world),
+            (int)((1-Math.log(Math.tan(rad)+1/Math.cos(rad))/Math.PI)/2*world)};
+    }
+    static void attachRadar(JSONObject forecast,double lat,double lon){
+        if(level(forecast,System.currentTimeMillis())<2||!(lat>=20&&lat<=48&&lon>=122.5&&lon<=150))return;
+        try{
+            byte[] json=get("https://tile.weathernews.jp/4/json/ameyuki_1800.json");
+            JSONObject t=latestAnalysis(new JSONObject(new String(json,StandardCharsets.UTF_8)),System.currentTimeMillis());
+            if(t==null)return;
+            int[] p=radarPixel(lat,lon);
+            byte[] png=get(t.getString("d")+"/9_"+p[0]/256+"_"+p[1]/256+".png");
+            int band=decode(png,p[0]%256,p[1]%256,true);
+            if(band>=0)forecast.put("_pantheon_wni_band",band).put("_pantheon_wni_at",t.getLong("tm")*1000L);
+        }catch(Exception ignored){ /* Optional source. Preserve the JMA/model result. */ }
+    }
+    static int phaseCode(int level,int band){
+        int strength=level>=5?2:level==4?1:0;
+        return band<5?61+2*strength:band<10?68:71+2*strength;
+    }
     static int displayCode(JSONObject forecast,long now){
         JSONObject cur=forecast==null?null:forecast.optJSONObject("current");
         if(cur==null)return -1;
         int model=cur.optInt("weather_code",-1),l=level(forecast,now);
-        if(snowRadarFresh(forecast,now)){
-            int phase=forecast.optInt("_pantheon_wni_phase",2);
-            int strength=l>=5?2:l==4?1:l>=2?0:Math.min(2,Math.max(0,(forecast.optInt("_pantheon_wni_strength",1)-1)/2));
-            if(phase==0)return 61+2*strength;
-            if(phase==1)return 71+2*strength;
-            if(phase==2)return 71+2*strength;
-        }
+        if(snowRadarFresh(forecast,now))return phaseCode(l,forecast.optInt("_pantheon_wni_band",-1));
         if(l<1)return model;
         return reconcile(model,l,cur.optDouble("temperature_2m",Double.NaN),
             cur.optDouble("cloud_cover",Double.NaN),cur.optDouble("precipitation",Double.NaN));
     }
     static boolean snowRadarFresh(JSONObject forecast,long now){
-        long at=forecast==null?0:forecast.optLong("_pantheon_wni_snow_at",0);
-        return at>0&&now>=at&&now-at<=300000;
+        if(level(forecast,now)<2||!fresh(forecast.optLong("_pantheon_wni_at",0),now))return false;
+        JSONObject cur=forecast.optJSONObject("current");
+        int band=forecast.optInt("_pantheon_wni_band",-1);
+        return cur!=null&&cur.optInt("weather_code",-1)<95&&band>=0&&band<15;
     }
     static final int[][] WNI_PALETTE={
         {0xBBDEFB,0x64B5F6,0x2196F3,0x1976D2,0x0D47A1},
@@ -238,7 +283,7 @@ final class JmaNowcast {
     }
     /** Visual density only; radar intensity bands are not a measured accumulation. */
     static int particleCount(int code,int level,double modeledAmount){
-        boolean precip=(code>=51&&code<=67)||(code>=71&&code<=77)
+        boolean precip=(code>=51&&code<=68)||(code>=71&&code<=77)
             ||(code>=80&&code<=82)||code==85||code==86||(code>=95&&code<=99);
         if(!precip)return 0;
         if(level>=2&&level<=9){
@@ -255,6 +300,7 @@ final class JmaNowcast {
         long at=forecast.optJSONObject(KEY).optLong("observed");
         SimpleDateFormat fmt=new SimpleDateFormat("HH:mm",Locale.JAPAN);fmt.setTimeZone(TimeZone.getTimeZone("Asia/Tokyo"));
         String[] ranges={"","検出なし","1未満","1〜5","5〜10","10〜20","20〜30","30〜50","50〜80","80以上"};
-        return "気象庁 "+fmt.format(new Date(at))+"実況："+ranges[l]+(l==1?"":" mm/h")+"（PANTHEONによる判定）";
+        return "気象庁 "+fmt.format(new Date(at))+"実況："+ranges[l]+(l==1?"":" mm/h")+"（PANTHEONによる判定）"
+            +(snowRadarFresh(forecast,now)?" · ウェザーニュース "+fmt.format(new Date(forecast.optLong("_pantheon_wni_at")))+" 雨雪判定":"");
     }
 }
