@@ -72,6 +72,15 @@ public final class JmaNowcastTest {
         check(JmaNowcast.particleCount(71,1,0)>0);
         check(JmaNowcast.particleCount(61,-1,2)==109);
         check(JmaNowcast.particleCount(95,-1,Double.NaN)==109);
+        for(int i=0;i<15;i++){
+            int rgb=JmaNowcast.WNI_PALETTE[i/5][i%5];
+            check(JmaNowcast.tileColor(true,rgb,192)==i);
+            check(JmaNowcast.tileColor(true,rgb,0)==-1);
+            check(JmaNowcast.phaseCode(3,i)==(i<5?61:i<10?68:71));
+        }
+        check(JmaNowcast.tileColor(true,0xF69FBC,255)==-1);
+        check(JmaNowcast.phaseCode(5,11)==75);
+        check(JmaNowcast.particleCount(68,3,0)==75);
         System.out.println("JmaNowcast regression cases passed");
     }
 }
