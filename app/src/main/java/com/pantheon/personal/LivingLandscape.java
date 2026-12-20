@@ -61,6 +61,7 @@ final class LivingLandscape extends View {
     private Future<?> job;
     private long nextCheck;
     private final int kind,particleCount;
+    private final boolean sleet;
     private float cloud,wind,drift;
     private final long start=SystemClock.uptimeMillis();
 
@@ -69,6 +70,7 @@ final class LivingLandscape extends View {
         this.weather=weather;
         long now=System.currentTimeMillis();
         int code=JmaNowcast.displayCode(weather.data,now);
+        sleet=code==68;
         kind=ProceduralWeather.kind(code);
         particleCount=JmaNowcast.particleCount(code,JmaNowcast.level(weather.data,now),weather.current("precipitation"));
         this.top=top;
@@ -390,9 +392,10 @@ final class LivingLandscape extends View {
             postDelayed(tick,fading?16:motion&&precip?50:motion&&(kind==ProceduralWeather.PARTLY||kind==ProceduralWeather.FOG)?100:60000);
         }
     }
-    private void weatherParticles(Canvas c,float w,float h,float t,boolean snow) {
+    private void weatherParticles(Canvas c,float w,float h,float t,boolean allSnow) {
         int count=particleCount;
         for(int i=0;i<count;i++) {
+            boolean snow=allSnow||(sleet&&(i&1)==0);
             float a=particles[i*4],b=particles[i*4+1],s=particles[i*4+2],z=particles[i*4+3];
             float y=wrap(b+t*(snow?.07f+s*.08f:.62f+s*.53f))*h;
             float x=wrap(a+t*drift*(snow?.65f:1.2f)+(snow?.014f*(float)Math.sin(t+i):0))*w;
