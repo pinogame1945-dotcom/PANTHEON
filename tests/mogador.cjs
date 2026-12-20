@@ -18,7 +18,17 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  assert.equal(await page.locator('.ev').innerText(),'09:00 <img src=x>');
  assert.equal(await page.locator('.ev img').count(),0);
  assert.equal(await page.evaluate(()=>document.body.scrollWidth<=innerWidth),true);
- assert.equal(await page.evaluate(()=>$('mog').naturalWidth),738);
+ await page.waitForFunction(()=>{const el=$('mog');return el.tagName==='VIDEO'&&el.videoWidth>0||el.tagName==='IMG'&&el.naturalWidth>0;});
+ assert.equal(await page.evaluate(()=>{const el=$('mog');return el.tagName==='VIDEO'?el.muted&&el.loop&&el.autoplay&&el.videoWidth>0:el.naturalWidth===738;}),true);
+ await page.evaluate(()=>receive('notice_result','重要なお知らせ'));
+ await page.click('#notice');
+ assert.equal(await page.locator('#cardfull').innerText(),'重要なお知らせ');
+ await page.fill('#noticeprompt','重要メールを確認');
+ await page.selectOption('#noticeinterval','30');
+ await page.click('#noticenow');
+ assert.equal(await page.evaluate(()=>events.filter(e=>e.type==='notice').at(-1).value),'重要メールを確認');
+ await page.click('#cardclose');
+ assert.equal(await page.locator('#notice').evaluate(el=>getComputedStyle(el).webkitLineClamp),'3');
  await page.screenshot({path:'/tmp/mog'+width+'.png'});
  await page.click('#convmode');
  await page.evaluate(()=>{
