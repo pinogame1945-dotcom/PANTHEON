@@ -24,27 +24,37 @@ public final class MogadorActivity extends Activity {
     private MogadorHome home;
     private boolean active,loaded;
     private long lastSync;
+    private boolean historyRunning;
+    private static final ExecutorService HISTORY=Executors.newSingleThreadExecutor();
     private final Runnable tick=new Runnable(){
         public void run(){
             if(!active||!loaded)return;
             weather.refresh(false);
             displayWeather();
             long now=System.currentTimeMillis();
-            if(now-lastSync>=120000&&InboxJob.enabled(MogadorActivity.this)){
-                lastSync=now;InboxJob.schedule(MogadorActivity.this,InboxJob.MANUAL);
+            if(!historyRunning&&now-lastSync>=5000){
+                lastSync=now;historyRunning=true;
+                HISTORY.execute(()->{
+                    java.util.ArrayList<String> bodies=new java.util.ArrayList<>();
+                    try{
+                        NexusCredentials credentials=new NexusCredentials(getApplicationContext());
+                        if(credentials.ready("muse")){
+                            JSONArray rows=new InboxClient(credentials.loadFor("muse"),"muse").history();
+                            java.util.ArrayList<InboxClient.Message> messages=new java.util.ArrayList<>();
+                            for(int i=0;i<rows.length();i++){
+                                try{
+                                    InboxClient.Message m=new InboxClient.Message(rows.getJSONObject(i),"muse");
+                                    if(m.title.equals("MOGADOR/1")&&m.category.equals("spontaneous")&&m.body.length()<64000)messages.add(m);
+                                }catch(Exception ignored){}
+                            }
+                            messages.sort(java.util.Comparator.comparing(m->m.created));
+                            for(InboxClient.Message m:messages)bodies.add(m.body);
+                        }
+                    }catch(Exception e){Diagnostics.record(getApplicationContext(),"mogador_history",e);}
+                    ui.post(()->{historyRunning=false;if(active&&loaded)for(String body:bodies)emit("inbox",body);});
+                });
             }
-            HOME.execute(()->{
-                java.util.List<InboxStore.Row> rows=InboxStore.get(getApplicationContext()).recent("spontaneous",50);
-                java.util.Collections.reverse(rows);
-                for(InboxStore.Row row:rows){
-                    if(row.sender.equals(InboxClient.sender("muse"))&&row.title.equals("MOGADOR/1")
-                        &&row.body.length()<64000&&now-row.saved<86400000){
-                        ui.post(()->{if(active)emit("inbox",row.body);});
-
-                    }
-                }
-            });
-            ui.postDelayed(this,15000);
+            ui.postDelayed(this,5000);
         }
     };
 
@@ -111,6 +121,7 @@ public final class MogadorActivity extends Activity {
             case "ask":link.ask(j.getString("actor"),v,j.optString("context"));break;
             case "refresh":link.refresh(v);break;
             case "notice":link.notice(v);break;
+            case "periodicSpeech":link.periodicSpeech(v);break;
             case "weather":weather.permission();break;
             case "nexus":startActivity(new Intent(this,NexusActivity.class));break;
             case "inbox":startActivity(new Intent(this,InboxActivity.class));break;

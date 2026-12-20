@@ -41,6 +41,13 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    receive('inbox',envelope);receive('inbox',envelope);
    receive('inbox',JSON.stringify({id:'old',expires:0,type:'SPEAK',value:'無効'}));
  });
+ await page.click('#options');
+ await page.fill('#speechprompt','何か話して');
+ await page.selectOption('#speechinterval','15');
+ await page.click('#speechnow');
+ assert.equal(await page.evaluate(()=>events.filter(e=>e.type==='periodicSpeech').at(-1).value),'何か話して');
+ await page.click('#done');
+ await page.evaluate(()=>{receive('speech_result','NO_SPEECH');receive('speech_result','定期発話テスト');});
  await page.click('#actor');
  await page.fill('#prompt','予定');await page.click('#entry button');
  await page.click('[data-action="2"]');
@@ -50,7 +57,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  assert.deepEqual(ev.filter(x=>x.type==='device').map(x=>x.arg),['turnOff','25,2,1,on','turnOn']);
  assert.equal(ev.filter(x=>x.type==='refresh').length,1);
  assert.deepEqual(ev.filter(x=>x.type==='alarm').map(x=>x.value),['07:30']);
- assert.deepEqual(ev.filter(x=>x.type==='speak').map(x=>x.value),['おはよう','テスト']);
+ assert.deepEqual(ev.filter(x=>x.type==='speak').map(x=>x.value),['おはよう','テスト','定期発話テスト']);
  assert.deepEqual(errors,[]);console.log(width,'PASS');
  }
  }finally{await browser.close()}

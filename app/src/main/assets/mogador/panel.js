@@ -108,14 +108,20 @@ function heard(t){
  timer=setTimeout(()=>{const text=pending,once=manual;clearBuffer();if(visible)handle(text,once);},manual?0:1400);
 }
 
+function spontaneous(text){
+ const d=new Date(),m=d.getHours()*60+d.getMinutes();
+ if(state.quiet!==false&&(m>=1320||m<390)){$('msg').textContent=text;log('モガドール',text);}
+ else say(text,'モガドール');
+}
 function inbox(raw){
  const x=JSON.parse(raw);
- if(typeof x.id!=='string'||!x.id||x.id.length>96||state.seen.includes(x.id)||!Number.isFinite(x.expires)||x.expires<Date.now()||x.expires>Date.now()+86400000)return;
- state.seen=state.seen.concat(x.id).slice(-100);save();
+ if(typeof x.id!=='string'||!x.id||x.id.length>96||(state.seen.includes(x.id)||Object.prototype.hasOwnProperty.call(state.seenUntil||{},x.id))||!Number.isFinite(x.expires)||x.expires<Date.now()||x.expires>Date.now()+86400000)return;
+ state.seenUntil=Object.fromEntries(Object.entries(state.seenUntil||{}).filter(([,expiry])=>expiry>Date.now()));
+ Object.defineProperty(state.seenUntil,x.id,{value:x.expires,enumerable:true,configurable:true,writable:true});save();
  if(x.type==='STATE_UPDATE'||x.type==='CALENDAR_UPDATE')snapshot(JSON.stringify(x.value));
  if(typeof x.value!=='string'||x.value.length>500)return;
  if(x.type==='MESSAGE'){$('msg').textContent=x.value;log('モガドール',x.value);}
- if(x.type==='SPEAK'&&visible){const d=new Date(),m=d.getHours()*60+d.getMinutes();if(state.quiet!==false&&(m>=1320||m<390)){$('msg').textContent=x.value;log('モガドール',x.value);}else say(x.value,'モガドール');}
+ if(x.type==='SPEAK'&&visible)spontaneous(x.value);
  if(x.type==='ALARM_SET'&&visible&&confirmAction('時計で確認　'+x.value,x.expires))post('alarm',x.value);
  if(x.type==='DEVICE_COMMAND'&&visible&&typeof x.arg==='string'&&confirmAction('家電操作　'+x.value+' '+x.arg,x.expires))appliance(x.value,x.arg);
 }
@@ -134,6 +140,7 @@ function receive(type,v){
  case 'error':thinking=0;note(v);if($('msg').textContent.includes('送信中…'))$('msg').textContent=v;break;
  case 'reply_muse':case 'reply_chatgpt':
   thinking=0;say(Array.from(v.trim()).slice(0,120).join('')||'空の回答です',type==='reply_muse'?'モガドール':'チャッピー');break;
+ case 'speech_result':if(v.trim()&&v.trim()!=='NO_SPEECH')spontaneous(v.trim().slice(0,500));break;
  case 'notice_result':state.notice=v.slice(0,8000);controls();save();if($('carddialog').open&&$('cardtitle').textContent==='お知らせ')$('cardfull').textContent=state.notice;note('お知らせ更新 '+new Date().toLocaleString('ja-JP'));break;
  case 'snapshot':try{snapshot(v)}catch{note('予定の形式を確認できません。前回の表示を保持します');}break;
  case 'inbox':try{inbox(v)}catch{note('端末用メッセージの形式を確認してください');}break;
@@ -172,6 +179,7 @@ function tick(){
  $('status').textContent=voice==='speaking'?'● 話してるよぉ':busy?'● 考えてるよぉ…':voice==='listening'?'● 音声認識中':always?'● 常時待受中':'● 待機中';
  $('mog').classList.toggle('speaking',voice==='speaking');$('mog').classList.toggle('thinking',busy&&voice!=='speaking');
  if(visible&&state.noticePrompt&&Number(state.noticeInterval)>0&&Date.now()-(state.noticeLast||0)>=Number(state.noticeInterval)*60000)requestNotice();
+ if(visible&&state.speechPrompt&&Number(state.speechInterval)>0&&Date.now()-(state.speechLast||0)>=Number(state.speechInterval)*60000)requestSpeech();
  const jst=new Date(Date.now()+32400000).toISOString(),today=jst.slice(0,10);
  if(visible&&state.morning&&jst.slice(11,13)>='07'&&state.day!==today){
   state.day=today;save();refresh(today.slice(0,7));
@@ -190,7 +198,11 @@ $('always').onclick=()=>{if(always)stop();else{clearBuffer();always=true;post('r
 $('convmode').onclick=()=>{clearBuffer();state.conv=!state.conv;save();controls();};
 $('actor').onclick=()=>{stop();state.actor=state.actor==='muse'?'chatgpt':'muse';save();controls();};
 $('entry').onsubmit=e=>{e.preventDefault();handle($('prompt').value,true);$('prompt').value='';};
-$('options').onclick=()=>$('prefs').showModal();
+$('options').onclick=()=>{$('speechprompt').value=state.speechPrompt||'';$('speechinterval').value=String(state.speechInterval||0);$('prefs').showModal();};
+function saveSpeech(){state.speechPrompt=$('speechprompt').value.trim();state.speechInterval=Number($('speechinterval').value);state.speechLast=Date.now();save();}
+function requestSpeech(){if(!state.speechPrompt)return note('定期発話の指示を設定してください');state.speechLast=Date.now();save();post('periodicSpeech',state.speechPrompt);}
+$('speechsave').onclick=saveSpeech;
+$('speechnow').onclick=()=>{saveSpeech();requestSpeech();};
 $('done').onclick=()=>$('prefs').close();
 $('terminal').onchange=e=>post('terminal',String(e.target.checked));
 $('quiet').onchange=e=>{state.quiet=e.target.checked;save();};

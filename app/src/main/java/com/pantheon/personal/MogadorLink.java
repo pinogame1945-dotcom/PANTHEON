@@ -15,13 +15,13 @@ final class MogadorLink {
     private final NexusCredentials credentials;
     private final BiConsumer<String,String> emit;
     private boolean visible;
-    private final Lane chat=new Lane("chat"), state=new Lane("state"), notice=new Lane("notice");
+    private final Lane chat=new Lane("chat"), state=new Lane("state"), notice=new Lane("notice"), speech=new Lane("speech");
     MogadorLink(Context c,BiConsumer<String,String> emit){
         this.emit=emit;
         prefs=c.getSharedPreferences("mogador",0);
         credentials=new NexusCredentials(c);
     }
-    void resume(){visible=true;chat.poll();state.poll();notice.poll();}
+    void resume(){visible=true;chat.poll();state.poll();notice.poll();speech.poll();}
     void pause(){visible=false;}
     void ask(String actor,String question,String context){
         if(!actor.equals("muse")&&!actor.equals("chatgpt"))return;
@@ -33,6 +33,11 @@ final class MogadorLink {
         if(prompt.trim().isEmpty()||prompt.length()>2000)return;
         if(!prefs.getString("pending_notice","").isEmpty()){notice.poll();return;}
         notice.begin("muse","PANTHEON お知らせ欄の更新。読み取りのみ。外部への送信や変更は禁止。回答は表示用の日本語本文のみ、8000文字以内。取得できない情報は明示する。\n"+prompt);
+    }
+    void periodicSpeech(String prompt){
+        if(prompt.trim().isEmpty()||prompt.length()>2000)return;
+        if(!prefs.getString("pending_speech","").isEmpty()){speech.poll();return;}
+        speech.begin("muse","PANTHEON モガドール定期発話。読み取りのみ。外部送信や変更は禁止。話しかける内容を日本語500文字以内の本文で返す。話すことがなければ NO_SPEECH のみ返す。\n"+prompt);
     }
     void refresh(String month){
         if(!month.matches("[0-9]{4}-[0-9]{2}"))return;
@@ -89,7 +94,7 @@ final class MogadorLink {
                     if(result!=null||fatal||(err!=null&&++errors>=4)){
                         prefs.edit().remove(key).apply();
                         if(err!=null)emit.accept("error",err+"。処理状況を確認してください");
-                        else emit.accept(this==chat?"reply_"+who:this==notice?"notice_result":"snapshot",result);
+                        else emit.accept(this==chat?"reply_"+who:this==notice?"notice_result":this==speech?"speech_result":"snapshot",result);
                     }else{
                         if(err==null)errors=0;
                         prefs.edit().putString(key,next).apply();

@@ -53,6 +53,14 @@ final class InboxClient {
     JSONArray list() throws Exception {
         return call("GET","/api/inbox/messages").getJSONArray("messages");
     }
+    JSONArray history() throws Exception {
+        if(!muse)throw new IOException("MUSE history only");
+        JSONObject data=call("GET","/api/inbox/test/history");
+        JSONArray rows=data.optJSONArray("messages");
+        if(rows==null)rows=data.optJSONArray("history");
+        if(rows==null)throw new IOException("Invalid history response");
+        return rows;
+    }
     String ack(String id) throws Exception {
         JSONObject j=call("POST","/api/inbox/messages/"+Uri.encode(id)+"/ack");
         if(!id.equals(j.getString("message_id")))throw new IOException("ACK ID mismatch");

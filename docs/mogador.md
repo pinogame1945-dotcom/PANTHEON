@@ -10,7 +10,7 @@
 
 ## 本体側の切替
 
-既存の MUSE BRIDGE のジョブを claim し、回答を answer に登録する。予定照会は依頼文通りのJSONを返す。端末への任意配信は INBOX 自動取得を有効にし、モガドールから spontaneous のタイトル MOGADOR/1、本文を次のJSONとして送る。一般の受信メッセージは操作に使わない。IDは一意、expiresは有効期限のUnixミリ秒で24時間以内。直近50件のIDで再表示を抑制。端末は表示中に保存済み受信箱を15秒ごとに確認。端末が複数ある場合は既存INBOXのACKによって別端末が先に受け取る可能性がある。
+既存の MUSE BRIDGE のジョブを claim し、回答を answer に登録する。予定照会は依頼文通りのJSONを返す。端末への任意配信はモガドールから spontaneous のタイトル MOGADOR/1、本文を次のJSONとして送る。MOGADORは表示中に5秒間隔で MUSE BRIDGE の GET /api/inbox/test/history を読み、ACK済みも取得する。通常VOICEの受信設定に依存しない。IDは一意、expiresはUnixミリ秒で24時間以内。有効期限まで端末内でIDを記録する。通常INBOXは新規の予約タイトルを通知せずACKする。定期発話は端末設定の指示と間隔で独立したJOBを発行し、NO_SPEECH は無音とする。
 
     {"id":"unique-id","expires":0,"type":"MESSAGE","value":"表示する内容"}
 

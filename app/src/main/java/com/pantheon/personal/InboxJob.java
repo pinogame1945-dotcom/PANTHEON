@@ -172,7 +172,18 @@ public final class InboxJob extends JobService {
             InboxClient client=new InboxClient(new NexusCredentials(this).loadFor(actor),actor);
             JSONArray data=client.list();
             java.util.ArrayList<Object> deliveries=new java.util.ArrayList<>();
-            for(int index=0;index<data.length();index++)deliveries.add(data.opt(index));
+            for(int index=0;index<data.length();index++){
+                Object value=data.opt(index);
+                if("muse".equals(actor)&&value instanceof org.json.JSONObject){
+                    org.json.JSONObject row=(org.json.JSONObject)value;
+                    if("MOGADOR/1".equals(row.optString("title"))&&"spontaneous".equals(row.optString("category","spontaneous"))){
+                        InboxClient.Message reserved=new InboxClient.Message(row,actor);
+                        client.ack(reserved.id);
+                        continue;
+                    }
+                }
+                deliveries.add(value);
+            }
             int count=InboxSync.run(deliveries,new InboxSync.Adapter<Object,InboxStore.Row>() {
                 public String deliveryId(Object value) {
                     if(!(value instanceof org.json.JSONObject))return null;
