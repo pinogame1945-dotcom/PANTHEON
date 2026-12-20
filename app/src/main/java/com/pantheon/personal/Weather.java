@@ -218,6 +218,7 @@ final class Weather {
                 if(loc.hasAccuracy()&&loc.getAccuracy()<=500&&System.currentTimeMillis()-loc.getTime()<300000){
                     JSONObject observation=JmaNowcast.fetch(lat,lon);
                     if(observation!=null)forecast.put(JmaNowcast.KEY,observation);
+                    if(!stopped&&generation==token)JmaNowcast.attachRadar(forecast,lat,lon);
                     RainAlertJob.foreground(activity,loc,observation,()->!stopped&&generation==token);
                 }
 
@@ -232,7 +233,7 @@ final class Weather {
                     air=null;
                     airUpdated=0;
                     airStatus="取得中…";
-                    cache.edit().putString("json",data.toString()).putString("place",place).putLong("updated",updated).putLong("lat",Double.doubleToLongBits(lat)).putLong("lon",Double.doubleToLongBits(lon)).remove("air").remove("airUpdated").apply();
+                    cache.edit().putString("json",data.toString()).putString("place",place).putLong("updated",updated).putBoolean("radarLocation",loc.hasAccuracy()&&loc.getAccuracy()<=500).putLong("lat",Double.doubleToLongBits(lat)).putLong("lon",Double.doubleToLongBits(lon)).remove("air").remove("airUpdated").apply();
                     PantheonWidget.requestRefresh(activity);
                     changed.run();
                 });
@@ -341,16 +342,6 @@ final class Weather {
     String highLow() {
         return "↑ "+fmt(value("daily","temperature_2m_max",0),"°")+" / ↓ "+fmt(value("daily","temperature_2m_min",0),"°");
     }
-    void recordRadarPhase(int phase,int strength){
-        if(data==null||!allowed())return;
-        try{
-            if(phase>=0){data.put("_pantheon_wni_snow_at",System.currentTimeMillis());data.put("_pantheon_wni_phase",phase);data.put("_pantheon_wni_strength",strength);}
-            else data.remove("_pantheon_wni_snow_at");
-            cache.edit().putString("json",data.toString()).apply();
-            PantheonWidget.requestRefresh(activity);
-            changed.run();
-        }catch(JSONException ignored){}
-    }
     int code() {
         return JmaNowcast.displayCode(data,System.currentTimeMillis());
     }
@@ -371,6 +362,7 @@ final class Weather {
         if(c==3)return "曇り";
         if(c==45||c==48)return "霧";
         if(c>=51&&c<=57)return "霧雨";
+        if(c==68)return "みぞれ";
         if(c>=61&&c<=67)return "雨";
         if(c>=71&&c<=77)return "雪";
         if(c>=80&&c<=82)return "にわか雨";
