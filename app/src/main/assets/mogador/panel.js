@@ -91,7 +91,8 @@ function handle(input,explicit){
  last=simple;sent=Date.now();
  if(power)return appliance(power[1]==='電気'?'ライト':power[1],/消|けし|切|オフ/.test(power[2])?'turnOff':'turnOn');
  if(climate)return ac(climate[1],climate[2]||(climate[1]==='暖房'?24:26));
- const a=simple.match(/^(?:アラームを?)?(\d{1,2})(?:時|:)(\d{1,2})?分?(?:に|の)?(?:アラーム(?:を設定)?|起こして)$/);
+ const alarmText=simple.replace(/^アラームを?(.+?)(?:にセット|に設定)?$/,'$1アラーム');
+ const a=alarmText.match(/^(?:午前)?(\d{1,2})(?:時|:)(\d{1,2})?分?(?:に|の)?(?:アラーム(?:を設定)?|起こして)$/);
  if(a&&+a[1]<24&&+(a[2]||0)<60)return post('alarm',pad(a[1])+':'+pad(a[2]||0));
  const context=state.history.filter(h=>h.who===label()||h.who==='指揮官→'+label()).slice(-6).map(h=>h.who+' '+h.t).join('\n');
  log('指揮官→'+label(),q);thinking=Date.now()+90000;
@@ -110,7 +111,7 @@ function heard(t){
 function inbox(raw){
  const x=JSON.parse(raw);
  if(typeof x.id!=='string'||!x.id||x.id.length>96||state.seen.includes(x.id)||!Number.isFinite(x.expires)||x.expires<Date.now()||x.expires>Date.now()+86400000)return;
- state.seen=state.seen.concat(x.id).slice(-50);save();
+ state.seen=state.seen.concat(x.id).slice(-100);save();
  if(x.type==='STATE_UPDATE'||x.type==='CALENDAR_UPDATE')snapshot(JSON.stringify(x.value));
  if(typeof x.value!=='string'||x.value.length>500)return;
  if(x.type==='MESSAGE'){$('msg').textContent=x.value;log('モガドール',x.value);}
@@ -123,7 +124,7 @@ function receive(type,v){
  switch(type){
  case 'restore':
   Object.assign(state,JSON.parse(v));controls();calendar();
-  if(state.history.length)$('msg').textContent=state.history.at(-1).t;
+  if(state.history.length)$('msg').textContent=state.history[state.history.length-1].t;
   break;
  case 'terminal':$('terminal').checked=v==='true';break;
  case 'visible':visible=v==='yes';if(!visible)clearBuffer();else tick();break;

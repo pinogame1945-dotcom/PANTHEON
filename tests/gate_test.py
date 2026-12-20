@@ -30,11 +30,13 @@ for forbidden in ["screenBrightness", "FLAG_KEEP_SCREEN_ON", "document.cookie", 
 
 shortcuts=(src/"ModuleShortcuts.java").read_text()
 assert "ModuleShortcuts.show(this,dawn)" in main
-for target in ["MainActivity","MemoriaActivity","MimirActivity","ClipboardActivity","NotificationActivity","MonitorActivity","ChronosActivity","AtlasActivity","GateActivity","GateStatsActivity","NexusActivity","InboxActivity","ArgusActivity"]:
+for target in ["MainActivity","MemoriaActivity","MimirActivity","ClipboardActivity","NotificationActivity","MonitorActivity","ChronosActivity","AtlasActivity","GateActivity","GateStatsActivity","NexusActivity","InboxActivity","ArgusActivity","MogadorActivity"]:
     assert target+".class" in shortcuts, target
 for required in ["requestPinShortcut", "isRequestPinShortcutSupported", "getPinnedShortcuts", "setActivity(new ComponentName(activity,MainActivity.class))", "com.pantheon.personal.WIDGET_WEATHER", 'intent.putExtra("notes",true)', "Icon.createWithAdaptiveBitmap"]:
     assert required in shortcuts, required
-assert shortcuts.count("new Entry(")==14
+assert shortcuts.count("new Entry(")==15
+assert main.count("mogadorModule(body);") == 2
+assert any(e.get(ns+"name")==".MogadorActivity" and e.get(ns+"exported")=="false" for e in app.findall("activity"))
 assert main.count("argusModule(body);") == 2
 assert any(e.get(ns+"name") == ".ArgusActivity" and e.get(ns+"exported") == "false"
            for e in app.findall("activity"))
