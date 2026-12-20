@@ -134,7 +134,7 @@ public final class MogadorActivity extends Activity {
                 startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("video/mp4")
                     .addCategory(Intent.CATEGORY_OPENABLE),913);
                 break;
-            case "resetVideo":prefs.edit().remove("movie").apply();emit("movie","");break;
+            case "resetVideo":prefs.edit().remove("movie").apply();movie();break;
         }
     }
     @Override protected void onActivityResult(int req,int result,Intent data){
@@ -150,9 +150,8 @@ public final class MogadorActivity extends Activity {
     }
     private void movie(){
         String uri=prefs.getString("movie","");
-        if(uri.isEmpty())return;
         HOME.execute(()->{
-            try(InputStream in=getContentResolver().openInputStream(Uri.parse(uri))){
+            try(InputStream in=uri.isEmpty()?getAssets().open("mogador/default.mp4"):getContentResolver().openInputStream(Uri.parse(uri))){
                 ByteArrayOutputStream data=new ByteArrayOutputStream();
                 byte[] buffer=new byte[32768];
                 for(int n;(n=in.read(buffer))!=-1;){
