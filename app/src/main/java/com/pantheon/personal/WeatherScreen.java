@@ -32,6 +32,16 @@ final class WeatherScreen {
     };
     private android.webkit.WebView radarView;
     private String radarLoadedUrl="";
+    private static final String RAIN_SNOW_URL="https://weathernews.jp/onebox/rainsnow/";
+    private boolean rainSnowRadar=false;
+    private TextView radarSourceLabel,radarAttribution;
+    private String selectedRadarUrl(){return rainSnowRadar?RAIN_SNOW_URL:weather.radarUrl();}
+    private void switchRadar(){
+        rainSnowRadar=!rainSnowRadar;
+        if(radarSourceLabel!=null)radarSourceLabel.setText(rainSnowRadar?"ウェザーニュース・雨雪レーダー":"気象庁・高解像度降水ナウキャスト");
+        if(radarAttribution!=null)radarAttribution.setText(rainSnowRadar?"出典：ウェザーニュース":"出典：気象庁");
+        updateRadarLocation();
+    }
     private boolean radarExpanded=false;
     private LinearLayout weatherHeroHost, weatherForecastHost, weatherDetailHost;
     private String weatherSnapshot="";
@@ -181,7 +191,7 @@ final class WeatherScreen {
     }
     private void updateRadarLocation() {
         if(radarView==null)return;
-        String url=weather.radarUrl();
+        String url=selectedRadarUrl();
         if(url.equals(radarLoadedUrl))return;
         radarLoadedUrl=url;
         radarView.loadUrl(url);
@@ -643,6 +653,7 @@ final class WeatherScreen {
             }
             @Override public void onPageFinished(android.webkit.WebView view,String url) {
                 super.onPageFinished(view,url);
+                if(compact&&url.startsWith("https://weathernews.jp/"))view.setAlpha(1f);
                 if(compact&&!initialized&&url.startsWith("https://www.jma.go.jp/bosai/nowc/")) {
                     initialized=true;
                     applyCompactRadar(view);
@@ -656,14 +667,14 @@ final class WeatherScreen {
                 if(!request.isForMainFrame())return false;
                 android.net.Uri u=request.getUrl();
                 String host=u.getHost();
-                if("https".equals(u.getScheme())&&("www.jma.go.jp".equals(host)||"www.data.jma.go.jp".equals(host)))return false;
+                if("https".equals(u.getScheme())&&("www.jma.go.jp".equals(host)||"www.data.jma.go.jp".equals(host)||"weathernews.jp".equals(host)||"www.weathernews.jp".equals(host)))return false;
                 if("https".equals(u.getScheme()))external(u.toString());
                 return true;
             }
         });
         w.setOnTouchListener((v,event)->{
             int a=event.getActionMasked();
-            if(compact) {
+            if(compact&&!rainSnowRadar) {
                 if(a==MotionEvent.ACTION_DOWN) {
                     v.setTag(new float[]{
                         event.getX(),event.getY()
@@ -759,27 +770,30 @@ final class WeatherScreen {
         LinearLayout labels=column();
         add(labels,txt("雨雲の動き",22,white,true),-2);
         space(labels,5);
-        add(labels,txt("気象庁・高解像度降水ナウキャスト",13,muted,false),-2);
+        radarSourceLabel=txt(rainSnowRadar?"ウェザーニュース・雨雪レーダー":"気象庁・高解像度降水ナウキャスト",13,muted,false);
+        add(labels,radarSourceLabel,-2);
         weight(bar,labels);
         addMenuIcon(bar,"雨雲レーダーの操作",anchor->menu(anchor,new String[]{
-            "全画面で表示","気象庁公式サイトを開く","表示構造をコピー（調整用）","レーダーを更新"
+            "全画面で表示","公式サイトを開く","表示構造をコピー（調整用）","レーダーを更新","雨雲／雨雪レーダー切替"
         },new String[]{
-            "fullscreen","external","copy","refresh"
+            "fullscreen","external","copy","refresh","refresh"
         },i->{
             switch(i) {
                 case 0:fullRadar();
                 break;
-                case 1:external(weather.radarUrl());
+                case 1:external(selectedRadarUrl());
                 break;
                 case 2:copyRadarDom();
                 break;
                 case 3:if(radarView!=null)radarView.reload();
                 break;
+                case 4:switchRadar();
+                break;
             }
         }));
         add(c,bar,-2);
         space(c,12);
-        String url=weather.radarUrl();
+        String url=selectedRadarUrl();
         radarExpanded=true;
         if(radarView==null) {
             radarView=jmaWeb(url,true);
@@ -794,7 +808,8 @@ final class WeatherScreen {
         }
         add(c,radarView,320);
         space(c,7);
-        add(c,txt("出典：気象庁",11,muted,false),-2);
+        radarAttribution=txt(rainSnowRadar?"出典：ウェザーニュース":"出典：気象庁",11,muted,false);
+        add(c,radarAttribution,-2);
     }
     private void fullRadar() {
         if(radarDialog!=null)return;
@@ -802,10 +817,10 @@ final class WeatherScreen {
         radarDialog=dialog;
         LinearLayout root=column();
         root.setBackgroundColor(weatherBase());
-        LinearLayout close=PantheonHeader.create(activity,"雨雲の動き · 気象庁",white,dialog::dismiss,null,null);
+        LinearLayout close=PantheonHeader.create(activity,rainSnowRadar?"雨雪レーダー · ウェザーニュース":"雨雲の動き · 気象庁",white,dialog::dismiss,null,null);
         close.setPadding(dp(16),0,dp(16),0);
         add(root,close,56);
-        android.webkit.WebView w=jmaWeb(weather.radarUrl(),false);
+        android.webkit.WebView w=jmaWeb(selectedRadarUrl(),false);
         root.addView(w,new LinearLayout.LayoutParams(-1,0,1));
         dialog.setContentView(root);
         dialog.setOnDismissListener(d->{
