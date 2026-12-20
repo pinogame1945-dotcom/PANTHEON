@@ -12,7 +12,7 @@ final class ProceduralWeather {
     static int kind(int code) {
         if(code>=95&&code<=99)return THUNDER;
         if((code>=71&&code<=77)||code==85||code==86)return SNOW;
-        if((code>=51&&code<=67)||(code>=80&&code<=82))return RAIN;
+        if((code>=51&&code<=68)||(code>=80&&code<=82))return RAIN;
         if(code==45||code==48)return FOG;
         if(code==3)return CLOUDY;
         if(code==1||code==2)return PARTLY;
