@@ -62,8 +62,15 @@ public final class WidgetWeatherJob extends JobService {
         if(System.currentTimeMillis()-latest<25*60*1000L)return;
         long started=System.currentTimeMillis();
         JSONObject forecast=Weather.readJson("https://api.open-meteo.com/v1/forecast?latitude="+latitude+"&longitude="+longitude
-                +"&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1");
+                +"&current=temperature_2m,weather_code,is_day,cloud_cover,precipitation&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1");
         if(forecast.optJSONObject("current")==null||forecast.optJSONObject("daily")==null)throw new java.io.IOException("Incomplete widget forecast");
+        if(!stop.get()&&cache.getBoolean("radarLocation",false)&&PantheonWidget.locationAllowed(this)){
+            JSONObject obs=JmaNowcast.fetch(latitude,longitude);
+            if(obs!=null&&!stop.get()){
+                forecast.put(JmaNowcast.KEY,obs);
+                JmaNowcast.attachRadar(forecast,latitude,longitude);
+            }
+        }
         if(stop.get()||!PantheonWidget.locationAllowed(this)||PantheonWidget.ids(this).length==0
                 ||cache.getLong("lat",invalid)!=lat||cache.getLong("lon",invalid)!=lon||cache.getLong("updated",0)>started)return;
         extra.edit().putLong("lat",lat).putLong("lon",lon).putString("json",forecast.toString()).putLong("updated",started).apply();
