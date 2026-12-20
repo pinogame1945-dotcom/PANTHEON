@@ -138,7 +138,7 @@ function receive(type,v){
  case 'inbox':try{inbox(v)}catch{note('端末用メッセージの形式を確認してください');}break;
  case 'weather':case 'laundry':$(type).textContent=v;break;
  case 'device':note(v);say(v);break;
- case 'movie':parts=[];replaceMedia('img','portrait.jpg');break;
+ case 'movie':parts=[];replaceMedia('video','default.mp4');break;
  case 'chunk':parts.push(v);break;
  case 'play':replaceMedia('video','data:video/mp4;base64,'+parts.join(''));parts=[];break;
  }
@@ -196,4 +196,4 @@ $('alarm').onclick=()=>$('time').showModal();
 $('set').onclick=()=>{post('alarm',$('at').value);$('time').close();};
 $('cancel').onclick=()=>$('time').close();
 for(const [id,cmd] of Object.entries({exit:'back',mail:'inbox',setup:'settings',auth:'nexus',weather:'weather',choose:'video',reset:'resetVideo'}))$(id).onclick=()=>post(cmd);
-bindPortrait();setInterval(tick,500);setInterval(()=>{if(visible)sparkle();},2500);post('ready');
+replaceMedia('video','default.mp4');setInterval(tick,500);setInterval(()=>{if(visible)sparkle();},2500);post('ready');

@@ -70,12 +70,13 @@ public final class MogadorActivity extends Activity {
                 try{
                     if(url.equals(ROOT+"index.html"))return asset("index.html","text/html");
                     if(url.equals(ROOT+"panel.js"))return asset("panel.js","application/javascript");
+                    if(url.equals(ROOT+"default.mp4"))return asset("default.mp4","video/mp4");
                     if(url.equals(ROOT+"portrait.jpg"))return asset("portrait.jpg","image/jpeg");
                 }catch(IOException ignored){}
                 return new WebResourceResponse("text/plain","UTF-8",null);
             }
             private WebResourceResponse asset(String name,String mime)throws IOException{
-                return new WebResourceResponse(mime,mime.startsWith("image")?null:"UTF-8",getAssets().open("mogador/"+name));
+                return new WebResourceResponse(mime,(mime.startsWith("image")||mime.startsWith("video"))?null:"UTF-8",getAssets().open("mogador/"+name));
             }
         });
         page.addJavascriptInterface(new Panel(),"Panel");
