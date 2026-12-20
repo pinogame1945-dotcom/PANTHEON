@@ -155,6 +155,9 @@ public class MainActivity extends Activity {
             weatherPage=true;
         }
         render();
+        if(b==null && android.content.Intent.ACTION_MAIN.equals(getIntent().getAction())
+                && getSharedPreferences("mogador",MODE_PRIVATE).getBoolean("terminal",false))
+            startActivity(new android.content.Intent(this,MogadorActivity.class));
     }
     @Override protected void onNewIntent(android.content.Intent intent) {
         super.onNewIntent(intent);
@@ -330,8 +333,29 @@ public class MainActivity extends Activity {
         atlasModule(body);
         gateModule(body);
         argusModule(body);
+        mogadorModule(body);
         nexusModule(body);
         inboxModule(body);
+    }
+    private void mogadorModule(LinearLayout parent) {
+        LinearLayout c=card(parent),r=row();
+        TextView icon=txt("MO",19,0xffa2d5ff,true);
+        icon.setGravity(Gravity.CENTER);
+        icon.setBackground(rounded(0x18ffffff,16));
+        r.addView(icon,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        LinearLayout words=column();
+        words.setPadding(dp(14),0,dp(4),0);
+        add(words,txt("MOGADOR",18,white,true),-2);
+        space(words,5);
+        add(words,txt("音声端末・予定・家電操作",12,muted,false),-2);
+        weight(r,words);
+        r.addView(txt("›",27,muted,false));
+        add(c,r,-2);
+        clickable(c,0x25000000,24,()->{
+            android.content.Intent i=new android.content.Intent(this,MogadorActivity.class);
+            i.putExtra("dawn",dawn);
+            startActivity(i);
+        });
     }
     private void nexusModule(LinearLayout parent) {
         LinearLayout c=card(parent),r=row();
@@ -530,6 +554,7 @@ public class MainActivity extends Activity {
         atlasModule(body);
         gateModule(body);
         argusModule(body);
+        mogadorModule(body);
         nexusModule(body);
         inboxModule(body);
     }

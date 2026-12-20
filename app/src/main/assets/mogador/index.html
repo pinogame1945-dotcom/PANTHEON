@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; media-src data:; object-src 'none'; frame-src 'none'; base-uri 'none'"><title>モガドール端末</title>
+<style>
+*{box-sizing:border-box} body{margin:0;font-family:sans-serif;background:#17102b;color:#f3efff;min-height:100vh;display:flex}
+.left{width:42%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;gap:16px}
+.left img,.left video{width:auto;max-width:94%;max-height:76vh;border-radius:24px;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+.name{font-size:28px;font-weight:700} .sub{color:#c9b8ff}
+.right{flex:1;padding:32px;display:flex;flex-direction:column;gap:20px}
+#clock{font-size:72px;font-weight:800;line-height:1} #date{color:#c9b8ff;font-size:20px}
+.bubble{background:#261a4d;border:1px solid #4b348f;border-radius:20px;padding:20px;font-size:24px;line-height:1.6;min-height:120px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.card{background:#201544;border-radius:16px;padding:16px} .card h3{margin:0 0 8px;color:#c9b8ff;font-size:16px} .card p{margin:0;font-size:18px;line-height:1.5}
+.btns{display:flex;gap:12px;flex-wrap:wrap}
+button{font-size:20px;padding:14px 22px;border-radius:999px;border:1px solid #7a5cff;background:#34206e;color:#fff;cursor:pointer}
+button:active{background:#4b348f} .note{color:#9d8bd0;font-size:14px}
+@media(max-width:800px){body{flex-direction:column}.left{width:100%}.cards{grid-template-columns:1fr}#clock{font-size:52px}}
+
+.left img,.left video{animation:floaty 5s ease-in-out infinite;transform-origin:50% 85%}
+@keyframes floaty{0%,100%{transform:translateY(0) rotate(-0.6deg) scale(1)}50%{transform:translateY(-14px) rotate(0.6deg) scale(1.015)}}
+.left #mog.hop{animation:hop .7s ease}
+@keyframes hop{0%{transform:translateY(0) scale(1,1)}35%{transform:translateY(-46px) scale(.97,1.04) rotate(-2deg)}65%{transform:translateY(0) scale(1.05,.94)}100%{transform:translateY(0) scale(1,1)}}
+.spark{position:fixed;pointer-events:none;color:#e6c8ff;text-shadow:0 0 12px #a678ff;animation:rise linear forwards;z-index:5}
+@keyframes rise{from{transform:translateY(0) rotate(0);opacity:0}15%{opacity:1}to{transform:translateY(-46vh) rotate(160deg);opacity:0}}
+
+html,body{width:100%;height:100%;overflow:hidden}
+.left{width:38%;min-width:0;padding:16px}
+.right{min-width:0;padding:24px;overflow:hidden}
+#clock{font-size:clamp(44px,7vw,84px)}
+.bubble{font-size:clamp(17px,2.2vw,24px);min-height:0}
+.cards{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.card p{font-size:clamp(14px,1.8vw,18px)}
+.left img,.left video{max-height:64vh}
+@media(max-width:900px){.left{width:34%}.cards{grid-template-columns:1fr}.btns button{font-size:16px;padding:10px 16px}}
+.right{padding-top:36px;justify-content:flex-start}#clock{line-height:1.15;font-size:clamp(40px,6vw,72px)}body{align-items:stretch}.right{height:100vh;box-sizing:border-box;padding-top:44px}#clock{margin:0}.right{gap:14px;padding-top:28px}#clock{font-size:56px;line-height:1.2}
+.left{width:17%;padding:12px;justify-content:flex-start;padding-top:36px}
+.left img,.left video{max-height:26vh;max-width:100%;border-radius:18px}
+.name{font-size:19px}.sub{font-size:12px;text-align:center}
+.right{padding:22px 26px}
+.cards{grid-template-columns:1.5fr 1fr 1fr}
+.card{border:1px solid #34206e}
+.card:nth-child(4){grid-column:1/3}
+#calendar{font-size:clamp(15px,1.9vw,20px);line-height:1.75}
+.bubble{font-size:clamp(15px,1.8vw,20px)}
+
+.right{gap:10px;padding:16px 22px}
+#clock{font-size:44px}#date{font-size:16px}
+.bubble{padding:12px 16px}
+.cards{grid-template-columns:1fr 1fr 1fr}
+.card{padding:12px}.card p{font-size:15px}
+.card:nth-child(4){grid-column:1/4}
+#calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;font-size:12px}
+#calgrid .dow{text-align:center;color:#c9b8ff;font-weight:700;padding:2px}
+#calgrid .day{background:#17102b;border-radius:8px;min-height:52px;padding:4px;overflow:hidden}
+#calgrid .day b{font-size:13px}
+#calgrid .today{outline:2px solid #ff5c7a}
+#calgrid .ev{background:#3d2a8a;border-radius:5px;padding:1px 4px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.btns button{font-size:15px;padding:9px 16px}
+.left{padding-top:20px}
+
+#calgrid .day{min-height:38px}
+.bubble{white-space:normal;overflow:visible}
+.right{overflow:hidden}
+.btns{flex-wrap:nowrap;overflow:hidden}
+
+.btns{position:fixed;left:19%;right:22px;bottom:14px;z-index:20;background:rgba(23,16,43,.92);padding:8px;border-radius:16px}
+#calgrid .day{min-height:34px}
+.card p{font-size:14px;line-height:1.45}
+.bubble{font-size:16px;padding:10px 14px}
+#clock{font-size:38px}
+.right{padding-bottom:76px}
+
+.btns{position:fixed;left:12px;top:46vh;width:15%;right:auto;bottom:auto;flex-direction:column;align-items:stretch;background:transparent;padding:0}
+.btns button{width:100%;font-size:14px;padding:12px 6px}
+.right{padding-bottom:16px}
+
+#calgrid .day{height:44px;min-height:0}
+#calnav button{font-size:13px;padding:4px 12px}
+
+.right{overflow-y:auto;height:100vh}
+#calgrid .day{height:58px}
+#calgrid .ev{font-size:12px;padding:2px 5px}
+
+html,body{overflow:visible}
+.right{overflow-y:scroll;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+#calgrid .day{height:var(--cellh,66px)}
+.card p{line-height:1.35}
+
+.name,.sub{display:none}
+.left{padding-top:14px}
+#clock{font-size:34px;text-align:center}
+#date{font-size:13px;text-align:center}
+.bubble{min-height:0}
+.right{padding-top:14px}
+
+.bubble{height:auto;flex:none;overflow:visible}
+.cards{flex:none}
+.right>*{flex:none}
+#status{font-size:17px;font-weight:bold;color:#c9b8ff;text-align:center}#status b{color:#7dffb0}
+.left #mog.speaking{animation:talk .45s ease-in-out infinite}
+@keyframes talk{0%,100%{transform:translateY(0) scale(1,1)}50%{transform:translateY(-8px) scale(1.01,1.02) rotate(.5deg)}}
+.left #mog.thinking{animation:think 1.6s ease-in-out infinite}
+@keyframes think{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg) translateY(-4px)}}
+
+.left{overflow:auto;width:21%;padding:14px 10px;gap:10px}
+.btns{position:static;width:100%;flex:none;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.btns button{padding:9px 2px;font-size:13px;min-height:42px}
+#always,#convmode,#mic,#actor{grid-column:span 2}
+#mic{background:#6843c9;font-weight:bold}
+#msg{white-space:pre-wrap;overflow-wrap:anywhere;cursor:pointer}
+#status{font-size:14px}
+#mog{object-fit:contain;max-width:95%}
+#sbpanel,#histpanel{box-sizing:border-box}
+input{background:#251c46;border:1px solid #69519f;color:white;font-size:16px;padding:9px;border-radius:12px;min-width:0}
+#entry{display:flex;gap:8px}#entry input{flex:1}#entry button{font-size:15px;padding:8px 16px}
+#calgrid .day{cursor:pointer}
+#detail{white-space:pre-line}
+#sbpanel button{font-size:16px;padding:10px 15px;margin:4px}
+#dim{z-index:200}
+@media(max-width:800px){
+html,body{height:auto;overflow:auto}body{flex-direction:column}
+.left,.right{width:100%;height:auto;overflow:visible;padding:12px}
+.left{display:grid;grid-template-columns:32% 1fr}.left #mog{grid-row:span 2;max-height:130px;justify-self:center}
+.btns{grid-column:span 2;grid-template-columns:repeat(4,1fr)}
+#calnav button{padding:5px}#calgrid{grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+.cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.card{padding:7px}
+#sbpanel>div{grid-template-columns:1fr!important}#caltitle{font-size:14px}
+}
+.btns [data-action="0"],#exit{grid-column:span 2}
+#calgrid{grid-template-columns:repeat(7,minmax(0,1fr))}
+dialog{color:#f3efff;background:#251c46;border:1px solid #795cda;border-radius:18px;max-width:90vw}dialog button{font-size:14px;padding:10px;margin:4px}
+dialog::backdrop{background:#0b0619cc}
+</style></head><body>
+<div class="left"><img id="mog" src="portrait.jpg" alt="モガドール"><div><div id="clock">--:--</div><div id="date"></div></div>
+<div id="status">● 待機中</div><div class="btns">
+<button id="mic">🎤 話しかける</button>
+<button id="always">常時待受: OFF</button><button id="convmode">会話モード: ON</button>
+<button data-action="0">SwitchBotメニュー</button>
+
+
+
+
+<button id="actor">モガドール</button><button id="alarm">アラーム</button><button id="options">設定</button><button id="mail">INBOX</button><button id="exit">戻る</button></div><div class="name">モガドール</div><div class="sub">指揮官専用 表示・音声端末</div></div>
+<div class="right">
+
+<div class="bubble" id="msg" data-action="1" title="タップで履歴">指揮官、おはよう。モガドールはここにいるよぉ。ボタンを押すと喋るよぉ。</div>
+<form id="entry"><input id="prompt" placeholder="文字で話しかける" maxlength="500" autocomplete="off"><button>送信</button></form>
+<div class="cards">
+<div class="card"><h3>天気</h3><p id="weather" role="button" title="位置情報・更新">読み込み中…</p></div>
+<div class="card"><h3>洗濯</h3><p id="laundry">天気情報を待機中</p></div>
+<div class="card"><h3>お知らせ</h3><p id="notice">読み込み中…</p></div>
+<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h3 id="caltitle">カレンダー</h3><span id="calnav"><button data-action="2">🔄 更新</button> <button data-action="3">◀ 前月</button> <button data-action="4">今月</button> <button data-action="5">翌月 ▶</button></span></div><div id="calgrid"></div><p id="detail"></p><p id="calendar" style="display:none"></p></div>
+</div>
+
+<div id="histpanel" style="display:none;position:fixed;inset:0;background:#17142b;z-index:60;padding:24px;overflow:auto"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">モガドールのメッセージ履歴</h2><button data-action="6">閉じる</button></div><div id="histlist"></div></div><div id="sbpanel" style="display:none;position:fixed;inset:0;background:#17142b;z-index:50;padding:24px;overflow:auto">
+<div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">マイホーム</h2><button data-action="7">閉じる</button></div>
+<button id="setup">認証・機器設定</button> <span>リビング</span>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+<div class="card"><h3>💡 ライト</h3><p id="st-ライト">--</p><button data-action="8">オン</button><button data-action="9">オフ</button></div>
+<div class="card"><h3>💡 ライト2</h3><p id="st-ライト2">--</p><button data-action="10">オン</button><button data-action="11">オフ</button></div>
+<div class="card"><h3>🌀 扇風機</h3><p id="st-扇風機">--</p><button data-action="12">オン</button><button data-action="13">オフ</button></div>
+<div class="card"><h3>❄️ エアコン</h3><p id="st-エアコン">未確認</p>
+<button data-action="14">暖房</button> <button data-action="15">冷房</button> <button data-action="16">オフ</button>
+<p><button data-action="17">−</button> <span id="actemp">24℃</span> <button data-action="18">＋</button></p></div>
+<div class="card"><h3>🌡️ ハブミニ FE</h3><p>温湿度はAPIで取得不可</p></div>
+</div></div>
+<div class="note" id="updated" aria-live="polite"></div><div class="note">PANTHEON　/　MOGADOR</div><div id="dim" style="position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 2s"></div>
+</div>
+<dialog id="prefs"><h3>端末設定</h3><p><label><input type="checkbox" id="terminal"> PANTHEON 起動時に開く</label></p>
+<p><label><input type="checkbox" id="morning"> 朝7時以降に両カレンダーをMUSEで更新（表示中）</label></p>
+<button id="auth">NEXUS 認証</button><button id="choose">動画を選択</button><button id="reset">静止画に戻す</button><button id="done">閉じる</button></dialog>
+<dialog id="time"><input type="time" id="at" value="07:00"><button id="set">時計で設定</button><button id="cancel">閉じる</button></dialog>
+<script src="panel.js"></script></body></html>

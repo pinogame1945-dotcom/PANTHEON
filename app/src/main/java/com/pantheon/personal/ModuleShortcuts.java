@@ -30,6 +30,7 @@ final class ModuleShortcuts {
         new Entry("gate","GATE","GT",GateActivity.class,0xff166b66),
         new Entry("argus","ARGUS","AR",ArgusActivity.class,0xff166b66),
         new Entry("gate_stats","GATE 統計","▥",GateStatsActivity.class,0xff166b66),
+        new Entry("mogador","MOGADOR","MO",MogadorActivity.class,0xff7451bc),
         new Entry("nexus","NEXUS","AI",NexusActivity.class,0xff395a9b),
         new Entry("inbox","INBOX","IN",InboxActivity.class,0xff486d9d)
     };

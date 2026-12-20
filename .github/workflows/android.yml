@@ -6,6 +6,12 @@ on:
 permissions:
   contents: read
 jobs:
+  mogador-ui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --no-save --ignore-scripts playwright@1.55.1
+      - run: CHROME=$(which google-chrome) node tests/mogador.cjs
   build:
     runs-on: ubuntu-latest
     steps:
@@ -40,7 +46,7 @@ jobs:
               with open(os.environ["GITHUB_ENV"], "a") as f:
                   f.write("PANTHEON_KEYSTORE_PATH=" + path + "\n")
                   f.write("PANTHEON_KEYSTORE_PASSWORD=" + password + "\n")
-                  f.write("APK_ARTIFACT=PANTHEON-v0.44.0-signed\n")
+                  f.write("APK_ARTIFACT=PANTHEON-v0.45.0-signed\n")
           PY
       - name: Test routine scheduling
         run: |
@@ -102,7 +108,7 @@ jobs:
           java -Djava.awt.headless=true -cp "$RUNNER_TEMP/weather-tests" com.pantheon.personal.WeatherRenderTest "$RUNNER_TEMP/weather-preview"
       - uses: actions/upload-artifact@v4
         with:
-          name: PANTHEON-v0.44.0-weather-preview
+          name: PANTHEON-v0.45.0-weather-preview
           path: ${{ runner.temp }}/weather-preview/*.png
           if-no-files-found: error
       - name: Build APK

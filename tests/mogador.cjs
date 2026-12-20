@@ -1,0 +1,40 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('fs');
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROME||undefined});
+ try{
+ for(const [width,height] of [[1200,750],[390,820]]){
+ const page=await browser.newPage({viewport:{width,height}});
+ page.setDefaultTimeout(5000);const errors=[];
+ page.on('pageerror',e=>{errors.push(e.message);console.error(e)});
+ await page.route('https://appassets.androidplatform.net/mogador/*',r=>r.fulfill({path:'app/src/main/assets/mogador/'+r.request().url().split('/').pop()}));
+ await page.addInitScript(()=>{window.events=[];window.Panel={post:x=>events.push(JSON.parse(x))}});
+ await page.goto('https://appassets.androidplatform.net/mogador/index.html');
+ await page.evaluate(()=>{
+  receive('restore','{}');receive('visible','yes');
+  receive('weather','晴れ 12°C');receive('laundry','降水 20%');
+  receive('snapshot',JSON.stringify({month:key(month()),notice:'お知らせ',events:[{d:key(month())+'-03',t:'09:00',s:'<img src=x>'}]}));
+  receive('snapshot','broken');
+ });
+ assert.equal(await page.locator('.ev').innerText(),'09:00 <img src=x>');
+ assert.equal(await page.locator('.ev img').count(),0);
+ assert.equal(await page.evaluate(()=>document.body.scrollWidth<=innerWidth),true);
+ assert.equal(await page.evaluate(()=>$('mog').naturalWidth),738);
+ await page.screenshot({path:'/tmp/mog'+width+'.png'});
+ await page.click('#convmode');
+ await page.evaluate(()=>{
+   handle('会議資料を確認',false);handle('モガドール、おはよう',false);handle('モガドール、おはよう',false);
+   handle('電気を消して',false);handle('エアコン冷房25度',false);handle('電気を消してはいけない',false);
+   receive('reply_muse','おはよう');
+ });
+ await page.click('#actor');
+ await page.fill('#prompt','予定');await page.click('#entry button');
+ await page.click('[data-action="2"]');
+ await page.click('[data-action="0"]');await page.click('[data-action="10"]');
+ const ev=await page.evaluate(()=>events);
+ assert.deepEqual(ev.filter(x=>x.type==='ask').map(x=>x.actor),['muse','chatgpt']);
+ assert.deepEqual(ev.filter(x=>x.type==='device').map(x=>x.arg),['turnOff','25,2,1,on','turnOn']);
+ assert.equal(ev.filter(x=>x.type==='refresh').length,1);
+ assert.deepEqual(errors,[]);console.log(width,'PASS');
+ }
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});
