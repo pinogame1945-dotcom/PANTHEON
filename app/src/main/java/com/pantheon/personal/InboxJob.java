@@ -177,8 +177,12 @@ public final class InboxJob extends JobService {
                 if("muse".equals(actor)&&value instanceof org.json.JSONObject){
                     org.json.JSONObject row=(org.json.JSONObject)value;
                     if("MOGADOR/1".equals(row.optString("title"))&&"spontaneous".equals(row.optString("category","spontaneous"))){
-                        InboxClient.Message reserved=new InboxClient.Message(row,actor);
-                        client.ack(reserved.id);
+                        try {
+                            InboxClient.Message reserved=new InboxClient.Message(row,actor);
+                            client.ack(reserved.id);
+                        } catch(Exception e) {
+                            Diagnostics.record(InboxJob.this,"mogador_reserved_ack",e);
+                        }
                         continue;
                     }
                 }

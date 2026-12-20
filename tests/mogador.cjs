@@ -47,7 +47,18 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  await page.click('#speechnow');
  assert.equal(await page.evaluate(()=>events.filter(e=>e.type==='periodicSpeech').at(-1).value),'何か話して');
  await page.click('#done');
- await page.evaluate(()=>{receive('speech_result','NO_SPEECH');receive('speech_result','定期発話テスト');});
+ await page.evaluate(()=>{receive('speech_result','NO_SPEECH');receive('speech_result',' NO_SPEECH。 ');receive('speech_result','NO_SPEECH!');receive('speech_result','定期発話テスト');});
+ await page.evaluate(()=>{
+  const old=window.Date;
+  try{
+   state.quiet=true;state.speechLast=0;
+   window.Date=class extends old{constructor(...a){super(...(a.length?a:[2026,11,20,23,0,0]));}};
+   const count=events.filter(e=>e.type==='periodicSpeech').length;
+   tick();if(events.filter(e=>e.type==='periodicSpeech').length!==count)throw Error('night job issued');
+   window.Date=class extends old{constructor(...a){super(...(a.length?a:[2026,11,21,6,30,0]));}};
+   tick();if(events.filter(e=>e.type==='periodicSpeech').length!==count+1)throw Error('morning job missing');
+  }finally{window.Date=old;state.quiet=false;}
+ });
  await page.click('#actor');
  await page.fill('#prompt','予定');await page.click('#entry button');
  await page.click('[data-action="2"]');

@@ -105,9 +105,12 @@ function heard(t){
  timer=setTimeout(()=>{const text=pending,once=manual;clearBuffer();if(visible)handle(text,once);},manual?0:1400);
 }
 
+function quietNow(d=new Date()){
+ const m=d.getHours()*60+d.getMinutes();
+ return state.quiet!==false&&(m>=1320||m<390);
+}
 function spontaneous(text){
- const d=new Date(),m=d.getHours()*60+d.getMinutes();
- if(state.quiet!==false&&(m>=1320||m<390)){$('msg').textContent=text;log('モガドール',text);}
+ if(quietNow()){$('msg').textContent=text;log('モガドール',text);}
  else say(text,'モガドール');
 }
 function inbox(raw){
@@ -136,7 +139,7 @@ function receive(type,v){
  case 'error':thinking=0;note(v);if($('msg').textContent.includes('送信中…'))$('msg').textContent=v;break;
  case 'reply_muse':case 'reply_chatgpt':
   thinking=0;say(Array.from(v.trim()).slice(0,120).join('')||'空の回答です',type==='reply_muse'?'モガドール':'チャッピー');break;
- case 'speech_result':if(v.trim()&&v.trim()!=='NO_SPEECH')spontaneous(v.trim().slice(0,500));break;
+ case 'speech_result':if(v.trim()&&!/^NO_SPEECH[\s。．.!！、,，]*$/i.test(v.normalize('NFKC').trim()))spontaneous(v.trim().slice(0,500));break;
  case 'notice_result':state.notice=v.slice(0,8000);controls();save();if($('carddialog').open&&$('cardtitle').textContent==='お知らせ')$('cardfull').textContent=state.notice;note('お知らせ更新 '+new Date().toLocaleString('ja-JP'));break;
  case 'snapshot':try{snapshot(v)}catch{note('予定の形式を確認できません。前回の表示を保持します');}break;
  case 'inbox':try{inbox(v)}catch{note('端末用メッセージの形式を確認してください');}break;
@@ -175,7 +178,7 @@ function tick(){
  $('status').textContent=voice==='speaking'?'● 話してるよぉ':busy?'● 考えてるよぉ…':voice==='listening'?'● 音声認識中':always?'● 常時待受中':'● 待機中';
  $('mog').classList.toggle('speaking',voice==='speaking');$('mog').classList.toggle('thinking',busy&&voice!=='speaking');
  if(visible&&state.noticePrompt&&Number(state.noticeInterval)>0&&Date.now()-(state.noticeLast||0)>=Number(state.noticeInterval)*60000)requestNotice();
- if(visible&&state.speechPrompt&&Number(state.speechInterval)>0&&Date.now()-(state.speechLast||0)>=Number(state.speechInterval)*60000)requestSpeech();
+ if(visible&&!quietNow(d)&&state.speechPrompt&&Number(state.speechInterval)>0&&Date.now()-(state.speechLast||0)>=Number(state.speechInterval)*60000)requestSpeech();
  const jst=new Date(Date.now()+32400000).toISOString(),today=jst.slice(0,10);
  if(visible&&state.morning&&jst.slice(11,13)>='07'&&state.day!==today){
   state.day=today;save();refresh(today.slice(0,7));
