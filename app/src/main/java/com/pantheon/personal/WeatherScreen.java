@@ -504,7 +504,7 @@ final class WeatherScreen {
     private void sourceCard() {
         LinearLayout c=card(body);
         heading(c,"情報提供元","");
-        add(c,txt("気象データ：Open-Meteo · 数値予報モデル\n大気質：CAMS / Open-Meteo\n雨雲・気象警報：気象庁",14,muted,false),-2);
+        add(c,txt("気象データ：Open-Meteo · 数値予報モデル\n大気質：CAMS / Open-Meteo\n降水実況・気象警報：気象庁\n雨雪判定：ウェザーニュース 雨雪レーダー",14,muted,false),-2);
         space(c,12);
         action(c,"Open-Meteo",()->external("https://open-meteo.com/"));
         space(c,8);
@@ -658,7 +658,6 @@ final class WeatherScreen {
             private boolean initialized=false;
             @Override public void onPageStarted(android.webkit.WebView view,String url,Bitmap favicon) {
                 super.onPageStarted(view,url,favicon);
-                if(RadarCapture.isRainSnowPage(url))RadarCapture.begin(url);
                 if(compact) {
                     initialized=false;
                     radarInitGeneration++;
@@ -671,7 +670,6 @@ final class WeatherScreen {
             }
             @Override public void onPageFinished(android.webkit.WebView view,String url) {
                 super.onPageFinished(view,url);
-                if(RadarCapture.isRainSnowPage(url))RadarCapture.scheduleFinish(view);
                 if(compact&&(url.startsWith("https://weathernews.jp/")||url.startsWith("https://www.weathernews.jp/"))){
                     if(!initialized){initialized=true;applyCompactRainSnow(view);}
                 }
@@ -683,10 +681,6 @@ final class WeatherScreen {
                         if(view==radarView&&token==radarInitGeneration)nudgeRadarSize(view,token);
                     },1600);
                 }
-            }
-            @Override public android.webkit.WebResourceResponse shouldInterceptRequest(android.webkit.WebView view,android.webkit.WebResourceRequest request) {
-                RadarCapture.observe(request); // diagnostic, observe only
-                return super.shouldInterceptRequest(view,request);
             }
             @Override public boolean shouldOverrideUrlLoading(android.webkit.WebView view,android.webkit.WebResourceRequest request) {
                 if(!request.isForMainFrame())return false;
@@ -795,7 +789,6 @@ final class WeatherScreen {
                                     int phase=snowVotes>=20&&center>=10?2:rainVotes>=20&&center>=0&&center<5?0:-1;
                                     int strength=1;
                                     if(phase>=0){int best=0;for(int i=0;i<5;i++)if(bins[phase*5+i]>best){best=bins[phase*5+i];strength=i+1;}}
-                                    weather.recordRadarPhase(phase,strength);
                                     extra+=" radarPhase="+phase+" radarStrength="+strength;
                                 }
                             }
