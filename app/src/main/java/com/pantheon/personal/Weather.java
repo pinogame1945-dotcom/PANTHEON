@@ -341,6 +341,16 @@ final class Weather {
     String highLow() {
         return "↑ "+fmt(value("daily","temperature_2m_max",0),"°")+" / ↓ "+fmt(value("daily","temperature_2m_min",0),"°");
     }
+    void recordRadarSnow(boolean snow){
+        if(data==null||!allowed())return;
+        try{
+            if(snow)data.put("_pantheon_wni_snow_at",System.currentTimeMillis());
+            else data.remove("_pantheon_wni_snow_at");
+            cache.edit().putString("json",data.toString()).apply();
+            PantheonWidget.requestRefresh(activity);
+            changed.run();
+        }catch(JSONException ignored){}
+    }
     int code() {
         return JmaNowcast.displayCode(data,System.currentTimeMillis());
     }
@@ -371,7 +381,7 @@ final class Weather {
     String timeLabel() {
         if(updated==0)return status;
         return status+" · "+new java.text.SimpleDateFormat("HH:mm",Locale.JAPAN).format(new Date(updated))+"取得"
-            +(code()!=currentCode(current("weather_code"))?" · 気象庁実況で補正":"");
+            +(JmaNowcast.snowRadarFresh(data,System.currentTimeMillis())?" · 雨雪レーダーで補正":code()!=currentCode(current("weather_code"))?" · 気象庁実況で補正":"");
     }
     int firstHour() {
         String t=text("time");
