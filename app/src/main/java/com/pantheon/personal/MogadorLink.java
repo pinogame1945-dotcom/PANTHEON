@@ -15,13 +15,13 @@ final class MogadorLink {
     private final NexusCredentials credentials;
     private final BiConsumer<String,String> emit;
     private boolean visible;
-    private final Lane chat=new Lane("chat"), state=new Lane("state");
+    private final Lane chat=new Lane("chat"), state=new Lane("state"), notice=new Lane("notice");
     MogadorLink(Context c,BiConsumer<String,String> emit){
         this.emit=emit;
         prefs=c.getSharedPreferences("mogador",0);
         credentials=new NexusCredentials(c);
     }
-    void resume(){visible=true;chat.poll();state.poll();}
+    void resume(){visible=true;chat.poll();state.poll();notice.poll();}
     void pause(){visible=false;}
     void ask(String actor,String question,String context){
         if(!actor.equals("muse")&&!actor.equals("chatgpt"))return;
@@ -29,9 +29,14 @@ final class MogadorLink {
         chat.begin(actor,"PANTHEON 音声端末。回答は日本語120文字以内。外部送信や購入は確認を取る。回答はこのジョブに返し、SSHや端末ファイルを使わない。直近の会話（参考）\n"+
             context.substring(Math.max(0,context.length()-1600))+"\n今回の発話："+question);
     }
+    void notice(String prompt){
+        if(prompt.trim().isEmpty()||prompt.length()>2000)return;
+        if(!prefs.getString("pending_notice","").isEmpty()){notice.poll();return;}
+        notice.begin("muse","PANTHEON お知らせ欄の更新。読み取りのみ。外部への送信や変更は禁止。回答は表示用の日本語本文のみ、8000文字以内。取得できない情報は明示する。\n"+prompt);
+    }
     void refresh(String month){
         if(!month.matches("[0-9]{4}-[0-9]{2}"))return;
-        state.begin("muse","PANTHEON表示更新。読み取りのみ。SSH不要。"+month+"の両アカウントの予定を重複除去し、直近予定・追跡事項のお知らせを3件以内でまとめて。回答はJSONだけ。形式 {\"month\":\""+month+"\",\"notice\":\"お知らせ\",\"events\":[{\"d\":\"YYYY-MM-DD\",\"t\":\"HH:mmまたは空文字\",\"s\":\"予定名\"}]}。取得不能時はエラーを返し、予定を創作しない。");
+        state.begin("muse","PANTHEON表示更新。読み取りのみ。SSH不要。"+month+"の両アカウントの予定を重複除去し、noticeは空文字にして。回答はJSONだけ。形式 {\"month\":\""+month+"\",\"notice\":\"お知らせ\",\"events\":[{\"d\":\"YYYY-MM-DD\",\"t\":\"HH:mmまたは空文字\",\"s\":\"予定名\"}]}。取得不能時はエラーを返し、予定を創作しない。");
     }
     private final class Lane {
         final String key;
@@ -84,7 +89,7 @@ final class MogadorLink {
                     if(result!=null||fatal||(err!=null&&++errors>=4)){
                         prefs.edit().remove(key).apply();
                         if(err!=null)emit.accept("error",err+"。処理状況を確認してください");
-                        else emit.accept(this==chat?"reply_"+who:"snapshot",result);
+                        else emit.accept(this==chat?"reply_"+who:this==notice?"notice_result":"snapshot",result);
                     }else{
                         if(err==null)errors=0;
                         prefs.edit().putString(key,next).apply();

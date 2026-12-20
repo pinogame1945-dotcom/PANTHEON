@@ -110,6 +110,7 @@ public final class MogadorActivity extends Activity {
             case "speak":if(v.length()<=4000)voice.speak(v);break;
             case "ask":link.ask(j.getString("actor"),v,j.optString("context"));break;
             case "refresh":link.refresh(v);break;
+            case "notice":link.notice(v);break;
             case "weather":weather.permission();break;
             case "nexus":startActivity(new Intent(this,NexusActivity.class));break;
             case "inbox":startActivity(new Intent(this,InboxActivity.class));break;

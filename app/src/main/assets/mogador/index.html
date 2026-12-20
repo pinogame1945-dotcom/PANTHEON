@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache, no-store"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; media-src data:; object-src 'none'; frame-src 'none'; base-uri 'none'"><title>モガドール端末</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; media-src 'self' data:; object-src 'none'; frame-src 'none'; base-uri 'none'"><title>モガドール端末</title>
 <style>
 *{box-sizing:border-box} body{margin:0;font-family:sans-serif;background:#17102b;color:#f3efff;min-height:100vh;display:flex}
 .left{width:42%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;gap:16px}
@@ -131,7 +131,7 @@ html,body{height:auto;overflow:auto}body{flex-direction:column}
 #calgrid{grid-template-columns:repeat(7,minmax(0,1fr))}
 dialog{color:#f3efff;background:#251c46;border:1px solid #795cda;border-radius:18px;max-width:90vw}dialog button{font-size:14px;padding:10px;margin:4px}
 dialog::backdrop{background:#0b0619cc}
-</style></head><body>
+.cards>.card:nth-child(-n+3){cursor:pointer;min-width:0;padding:8px 10px}.cards>.card:nth-child(-n+3) p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere;white-space:pre-line}.cards>.card:nth-child(-n+3) h3{margin-bottom:4px}#cardfull{white-space:pre-wrap;overflow-wrap:anywhere;max-height:35vh;overflow:auto}#carddialog{width:min(620px,90vw);max-height:90vh;overflow:auto}#noticeprompt{width:100%;min-height:100px;background:#17102b;color:white;padding:8px}select{background:#251c46;color:white;padding:8px}</style></head><body>
 <div class="left"><img id="mog" src="portrait.jpg" alt="モガドール"><div><div id="clock">--:--</div><div id="date"></div></div>
 <div id="status">● 待機中</div><div class="btns">
 <button id="mic">🎤 話しかける</button>
@@ -169,6 +169,6 @@ dialog::backdrop{background:#0b0619cc}
 </div>
 <dialog id="prefs"><h3>端末設定</h3><p><label><input type="checkbox" id="terminal"> PANTHEON 起動時に開く</label></p>
 <p><label><input type="checkbox" id="morning"> 朝7時以降に両カレンダーをMUSEで更新（表示中）</label></p>
-<button id="auth">NEXUS 認証</button><button id="choose">動画を選択</button><button id="reset">静止画に戻す</button><button id="done">閉じる</button></dialog>
+<button id="auth">NEXUS 認証</button><button id="choose">動画を選択</button><button id="reset">標準動画に戻す</button><button id="done">閉じる</button></dialog>
 <dialog id="time"><input type="time" id="at" value="07:00"><button id="set">時計で設定</button><button id="cancel">閉じる</button></dialog>
-<script src="panel.js"></script></body></html>
+<dialog id="carddialog"><h3 id="cardtitle"></h3><p id="cardfull"></p><section id="noticeconfig"><label>お知らせの指示<textarea id="noticeprompt" maxlength="2000"></textarea></label><p><label>更新間隔 <select id="noticeinterval"><option value="0">手動のみ</option><option value="15">15分</option><option value="30">30分</option><option value="60">1時間</option><option value="120">2時間</option><option value="360">6時間</option><option value="1440">24時間</option></select></label></p><button id="noticesave">保存</button><button id="noticenow">今すぐ更新</button></section><button id="weatherrefresh">位置情報・更新</button><button id="cardclose">閉じる</button></dialog><script src="panel.js"></script></body></html>

@@ -67,7 +67,7 @@ function snapshot(s){
  if(JSON.stringify(events).length>24000)throw Error();
  delete state.months[data.month];state.months[data.month]=events;
  while(Object.keys(state.months).length>3)delete state.months[Object.keys(state.months)[0]];
- state.notice=data.notice;controls();calendar();save();note('予定更新 '+new Date().toLocaleString('ja-JP'));
+ controls();calendar();save();note('予定更新 '+new Date().toLocaleString('ja-JP'));
 }
 function refresh(k=key(month())){note('MUSE に予定を照会中…');post('refresh',k);}
 function appliance(device,arg){
@@ -134,6 +134,7 @@ function receive(type,v){
  case 'error':thinking=0;note(v);if($('msg').textContent.includes('送信中…'))$('msg').textContent=v;break;
  case 'reply_muse':case 'reply_chatgpt':
   thinking=0;say(Array.from(v.trim()).slice(0,120).join('')||'空の回答です',type==='reply_muse'?'モガドール':'チャッピー');break;
+ case 'notice_result':state.notice=v.slice(0,8000);controls();save();if($('carddialog').open&&$('cardtitle').textContent==='お知らせ')$('cardfull').textContent=state.notice;note('お知らせ更新 '+new Date().toLocaleString('ja-JP'));break;
  case 'snapshot':try{snapshot(v)}catch{note('予定の形式を確認できません。前回の表示を保持します');}break;
  case 'inbox':try{inbox(v)}catch{note('端末用メッセージの形式を確認してください');}break;
  case 'weather':case 'laundry':$(type).textContent=v;break;
@@ -170,6 +171,7 @@ function tick(){
  const busy=thinking>Date.now();
  $('status').textContent=voice==='speaking'?'● 話してるよぉ':busy?'● 考えてるよぉ…':voice==='listening'?'● 音声認識中':always?'● 常時待受中':'● 待機中';
  $('mog').classList.toggle('speaking',voice==='speaking');$('mog').classList.toggle('thinking',busy&&voice!=='speaking');
+ if(visible&&state.noticePrompt&&Number(state.noticeInterval)>0&&Date.now()-(state.noticeLast||0)>=Number(state.noticeInterval)*60000)requestNotice();
  const jst=new Date(Date.now()+32400000).toISOString(),today=jst.slice(0,10);
  if(visible&&state.morning&&jst.slice(11,13)>='07'&&state.day!==today){
   state.day=today;save();refresh(today.slice(0,7));
@@ -195,5 +197,12 @@ $('morning').onchange=e=>{state.morning=e.target.checked;save();};
 $('alarm').onclick=()=>$('time').showModal();
 $('set').onclick=()=>{post('alarm',$('at').value);$('time').close();};
 $('cancel').onclick=()=>$('time').close();
-for(const [id,cmd] of Object.entries({exit:'back',mail:'inbox',setup:'settings',auth:'nexus',weather:'weather',choose:'video',reset:'resetVideo'}))$(id).onclick=()=>post(cmd);
+for(const [id,cmd] of Object.entries({exit:'back',mail:'inbox',setup:'settings',auth:'nexus',choose:'video',reset:'resetVideo'}))$(id).onclick=()=>post(cmd);
+function requestNotice(){if(!state.noticePrompt)return note('お知らせの指示を設定してください');state.noticeLast=Date.now();save();post('notice',state.noticePrompt);note('お知らせをMUSEに照会中…');}
+for(const [id,title] of [['weather','天気'],['laundry','洗濯'],['notice','お知らせ']]){$(id).parentElement.onclick=()=>{$('cardtitle').textContent=title;$('cardfull').textContent=$(id).textContent;$('noticeconfig').hidden=id!=='notice';$('weatherrefresh').hidden=id!=='weather';$('noticeprompt').value=state.noticePrompt||'';$('noticeinterval').value=String(state.noticeInterval||0);$('carddialog').showModal();};}
+$('cardclose').onclick=()=>$('carddialog').close();
+$('weatherrefresh').onclick=()=>post('weather');
+function saveNotice(){state.noticePrompt=$('noticeprompt').value.trim();state.noticeInterval=Number($('noticeinterval').value);state.noticeLast=Date.now();save();}
+$('noticesave').onclick=()=>{saveNotice();$('carddialog').close();};
+$('noticenow').onclick=()=>{saveNotice();requestNotice();};
 replaceMedia('video','default.mp4');setInterval(tick,500);setInterval(()=>{if(visible)sparkle();},2500);post('ready');
