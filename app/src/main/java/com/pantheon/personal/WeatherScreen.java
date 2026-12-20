@@ -35,7 +35,16 @@ final class WeatherScreen {
     private static final String RAIN_SNOW_URL="https://weathernews.jp/onebox/rainsnow/";
     private boolean rainSnowRadar=false;
     private TextView radarSourceLabel,radarAttribution;
-    private String selectedRadarUrl(){return rainSnowRadar?RAIN_SNOW_URL:weather.radarUrl();}
+    private android.webkit.WebView fullRainSnow;
+    private String selectedRadarUrl(){
+        if(!rainSnowRadar)return weather.radarUrl();
+        // The radar reads both query fields on mount, bypassing its nationwide bounds.
+        // Keep the same three-decimal precision as the existing weather point.
+        double lat=weather.latitude,lon=weather.longitude;
+        if(!weather.allowed()||!Double.isFinite(lat)||!Double.isFinite(lon)
+                ||Math.abs(lat)>90||Math.abs(lon)>180)return RAIN_SNOW_URL;
+        return RAIN_SNOW_URL+String.format(java.util.Locale.US,"?lat=%.3f&lon=%.3f&gps=1",lat,lon);
+    }
     private void switchRadar(){
         rainSnowRadar=!rainSnowRadar;
         if(radarSourceLabel!=null)radarSourceLabel.setText(rainSnowRadar?"ウェザーニュース・雨雪レーダー":"気象庁・高解像度降水ナウキャスト");
@@ -195,6 +204,7 @@ final class WeatherScreen {
         if(url.equals(radarLoadedUrl))return;
         radarLoadedUrl=url;
         radarView.loadUrl(url);
+        if(fullRainSnow!=null&&rainSnowRadar)fullRainSnow.loadUrl(url);
     }
     private void addMenuIcon(LinearLayout parent,String description,java.util.function.Consumer<View> callback) {
         TextView more=txt("⋮",28,white,true);
@@ -707,7 +717,6 @@ final class WeatherScreen {
     private void applyCompactRainSnow(android.webkit.WebView view) {
         view.evaluateJavascript("(function(){var n=0;function fit(){var m=document.querySelector('.zoomMap .map-container.maplibregl-map');if(!m){if(n++<40)setTimeout(fit,250);return;}var p=m.parentElement;var style=document.getElementById('pantheon-rainsnow');if(!style){style=document.createElement('style');style.id='pantheon-rainsnow';style.textContent='html,body{overflow:hidden!important;margin:0!important;} .globalHeader,.map__balloon{display:none!important;} .pantheon-rainsnow-map{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;z-index:2147483000!important;margin:0!important;} .pantheon-rainsnow-map .map-container{width:100%!important;height:100%!important;}';document.head.appendChild(style);}p.classList.add('pantheon-rainsnow-map');window.dispatchEvent(new Event('resize'));setTimeout(function(){window.dispatchEvent(new Event('resize'));},350);}fit();})();",null);
         view.postDelayed(()->{if(view==radarView)view.setAlpha(1f);},1200);
-        if(weather.allowed())view.evaluateJavascript("(function(){var n=0;function locate(){var b=document.querySelector('.maplibregl-ctrl-geolocate');if(b&&!b.disabled){b.click();return;}if(n++<40)setTimeout(locate,250);}locate();})();",null);
     }
     private void applyCompactRadar(android.webkit.WebView view) {
         view.evaluateJavascript("(function(){\n if(window.__pantheonCompactV3){return window.__pantheonCompactV3.method;}\n var state={map:null,method:'waiting',size:'',calls:0,tries:0};window.__pantheonCompactV3=state;\n var css=[\n '#header,.jmatile-zoombutton-container,.jmatile-timecontrol-container,[class*=\"jmatile-elembuttons-container\"],[class*=\"jmatile-elembuttons-innercontainer\"],[id^=\"jmatile_popupmenu_open_\"],.jmatile-map-legend-button,.jmatile-location-button,.ad-sp,.jmatile-clear-ad {display:none!important;}',\n '.jmatile-map.leaflet-container {position:absolute!important;top:0!important;left:0!important;right:auto!important;bottom:auto!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;margin:0!important;}',\n '.page__content {overflow:hidden!important;}',\n '.jmatile-map-title,.jmatile-map-title * {visibility:visible!important;}',\n '.jmatile-map-title {max-width:calc(100vw - 24px)!important;font-size:12px!important;padding:4px 6px!important;}',\n '.jmatile-map-title-table {font-size:12px!important;}',\n '.jmatile-map .leaflet-top.leaflet-right {top:auto!important;bottom:0!important;right:0!important;}',\n '.jmatile-map .leaflet-control-attribution,.jmatile-map .leaflet-control-attribution *,.jmatile-map .leaflet-control-scale,.jmatile-map .leaflet-control-scale * {visibility:visible!important;}',\n '.jmatile-map .leaflet-bottom.leaflet-left {bottom:0!important;}'\n ].join('\\n');\n var style=document.createElement('style');style.id='pantheon-radar-compact';style.textContent=css;(document.head||document.documentElement).appendChild(style);\n function target(){return document.querySelector('.jmatile-map.leaflet-container');}\n function match(m){try{return !!m&&m._container===target()&&typeof m.invalidateSize==='function'&&typeof m.getSize==='function';}catch(e){return false;}}\n function find(){if(match(state.map))return state.map;var keys=Object.getOwnPropertyNames(window);for(var i=0;i<keys.length;i++){if(!/map|jmatile|leaflet/i.test(keys[i]))continue;try{var d=Object.getOwnPropertyDescriptor(window,keys[i]);var v=d&&d.value;if(match(v))return v;if(v&&typeof v==='object'){var names=Object.keys(v).slice(0,80);for(var j=0;j<names.length;j++){if(!/map|leaflet|instance/i.test(names[j]))continue;var p=Object.getOwnPropertyDescriptor(v,names[j]);if(p&&match(p.value))return p.value;}}}catch(e){}}return null;}\n var hooked=null,original=null,wrapper=null;\n function hook(){try{var proto=window.L&&window.L.Map&&window.L.Map.prototype;if(!proto||hooked||typeof proto.invalidateSize!=='function')return;original=proto.invalidateSize;wrapper=function(){if(match(this)){state.map=this;state.method='resize-hook';}return original.apply(this,arguments);};proto.invalidateSize=wrapper;hooked=proto;}catch(e){}}\n function unhook(){if(hooked&&hooked.invalidateSize===wrapper)hooked.invalidateSize=original;hooked=null;}\n function settle(){\n var el=target();if(!el||!el.clientWidth||!el.clientHeight){if(state.tries++<10){setTimeout(settle,200);}else{state.method='map-not-ready';unhook();}return;}\n hook();var m=find();if(m){state.map=m;try{var before=m.getSize();if(before.x!==el.clientWidth||before.y!==el.clientHeight){m.invalidateSize({animate:false,pan:true,debounceMoveend:true});state.calls++;}var size=m.getSize();state.size=size.x+'x'+size.y;state.method='settled';}catch(e){state.method='native-resize-fallback';}}\n else{state.method='window-resize';window.dispatchEvent(new Event('resize'));}\n setTimeout(unhook,800);\n }\n requestAnimationFrame(function(){requestAnimationFrame(settle);});\n return 'initializing';\n})();",null);
@@ -742,11 +751,11 @@ final class WeatherScreen {
     }
     private void copyRadarDom() {
         if(radarView==null)return;
-        radarView.evaluateJavascript("(function(){var out=[];var els=document.querySelectorAll('body *');for(var i=0;i<els.length&&out.length<220;i++){var e=els[i],r=e.getBoundingClientRect(),st=getComputedStyle(e);if(r.width<12||r.height<10||r.bottom<0||r.top>innerHeight||st.display==='none')continue;if(e.tagName==='IMG'&&(!e.id&&!e.className))continue;if(e.id||e.className||e.matches('button,a,input,[role]')){var cl=typeof e.className==='string'?e.className:e.className.baseVal||'';out.push(e.tagName+' #'+e.id+' .'+cl+' '+Math.round(r.x)+','+Math.round(r.y)+' '+Math.round(r.width)+'x'+Math.round(r.height)+' '+st.visibility+' '+(e.getAttribute('aria-label')||e.getAttribute('title')||'').slice(0,100));}}var m=document.querySelector('.jmatile-map.leaflet-container');var r=window.__pantheonCompactV3;return 'JMA DOM '+innerWidth+'x'+innerHeight+' MAP '+(m?m.clientWidth+'x'+m.clientHeight:'not found')+' LEAFLET '+(r?r.method+' '+r.size+' calls='+r.calls:'unavailable')+'\\n'+out.join('\\n');})();",raw->{
+        radarView.evaluateJavascript("(function(){var out=[];var els=document.querySelectorAll('body *');for(var i=0;i<els.length&&out.length<220;i++){var e=els[i],r=e.getBoundingClientRect(),st=getComputedStyle(e);if(r.width<12||r.height<10||r.bottom<0||r.top>innerHeight||st.display==='none')continue;if(e.tagName==='IMG'&&(!e.id&&!e.className))continue;if(e.id||e.className||e.matches('button,a,input,[role]')){var cl=typeof e.className==='string'?e.className:e.className.baseVal||'';out.push(e.tagName+' #'+e.id+' .'+cl+' '+Math.round(r.x)+','+Math.round(r.y)+' '+Math.round(r.width)+'x'+Math.round(r.height)+' '+st.visibility+' '+(e.getAttribute('aria-label')||e.getAttribute('title')||'').slice(0,100));}}var wn=document.querySelector('.zoomMap .maplibregl-map');if(wn){var q=new URLSearchParams(location.search),pin=wn.querySelector('.current-marker'),box=wn.getBoundingClientRect(),pt=pin&&pin.getBoundingClientRect();return 'WNI MapLibre '+wn.clientWidth+'x'+wn.clientHeight+' point='+(q.has('lat')&&q.has('lon'))+' markerOffset='+(pt?Math.round(pt.left+pt.width/2-box.left-box.width/2)+','+Math.round(pt.bottom-box.top-box.height/2):'missing')+'\\n'+out.join('\\n');}var m=document.querySelector('.jmatile-map.leaflet-container');var r=window.__pantheonCompactV3;return 'JMA DOM '+innerWidth+'x'+innerHeight+' MAP '+(m?m.clientWidth+'x'+m.clientHeight:'not found')+' LEAFLET '+(r?r.method+' '+r.size+' calls='+r.calls:'unavailable')+'\\n'+out.join('\\n');})();",raw->{
             try {
                 String value=new org.json.JSONArray("["+raw+"]").getString(0);
                 android.content.ClipboardManager cb=(android.content.ClipboardManager)activity.getSystemService(Context.CLIPBOARD_SERVICE);
-                cb.setPrimaryClip(android.content.ClipData.newPlainText("JMA DOM",value));
+                cb.setPrimaryClip(android.content.ClipData.newPlainText("Radar DOM",value));
                 Toast.makeText(activity,"表示構造をコピーしました",Toast.LENGTH_SHORT).show();
             } catch(Exception e) {
                 Toast.makeText(activity,"解析結果を取得できません",Toast.LENGTH_SHORT).show();
@@ -835,9 +844,11 @@ final class WeatherScreen {
         close.setPadding(dp(16),0,dp(16),0);
         add(root,close,56);
         android.webkit.WebView w=jmaWeb(selectedRadarUrl(),false);
+        if(rainSnowRadar)fullRainSnow=w;
         root.addView(w,new LinearLayout.LayoutParams(-1,0,1));
         dialog.setContentView(root);
         dialog.setOnDismissListener(d->{
+            if(fullRainSnow==w)fullRainSnow=null;
             root.removeView(w);
             w.stopLoading();
             w.destroy();
