@@ -341,10 +341,10 @@ final class Weather {
     String highLow() {
         return "↑ "+fmt(value("daily","temperature_2m_max",0),"°")+" / ↓ "+fmt(value("daily","temperature_2m_min",0),"°");
     }
-    void recordRadarSnow(boolean snow){
+    void recordRadarPhase(int phase,int strength){
         if(data==null||!allowed())return;
         try{
-            if(snow)data.put("_pantheon_wni_snow_at",System.currentTimeMillis());
+            if(phase>=0){data.put("_pantheon_wni_snow_at",System.currentTimeMillis());data.put("_pantheon_wni_phase",phase);data.put("_pantheon_wni_strength",strength);}
             else data.remove("_pantheon_wni_snow_at");
             cache.edit().putString("json",data.toString()).apply();
             PantheonWidget.requestRefresh(activity);
