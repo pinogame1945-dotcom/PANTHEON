@@ -10,7 +10,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  await page.addInitScript(()=>{window.events=[];window.Panel={post:x=>events.push(JSON.parse(x))}});
  await page.goto('https://appassets.androidplatform.net/mogador/index.html');
  await page.evaluate(()=>{
-  receive('restore','{}');receive('visible','yes');
+  receive('restore','{"quiet":false}');receive('visible','yes');
   receive('weather','晴れ 12°C');receive('laundry','降水 20%');
   receive('snapshot',JSON.stringify({month:key(month()),notice:'お知らせ',events:[{d:key(month())+'-03',t:'09:00',s:'<img src=x>'}]}));
   receive('snapshot','broken');
@@ -30,6 +30,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  await page.click('#cardclose');
  assert.equal(await page.locator('#notice').evaluate(el=>getComputedStyle(el).webkitLineClamp),'3');
  await page.screenshot({path:'/tmp/mog'+width+'.png'});
+ await page.evaluate(()=>{const original=window.confirm;window.confirm=()=>true;try{if(confirmAction('expired',Date.now()-1))throw Error('expired command accepted');}finally{window.confirm=original;}});
  await page.click('#convmode');
  await page.evaluate(()=>{
    handle('会議資料を確認',false);handle('モガドール、おはよう',false);handle('モガドール、おはよう',false);

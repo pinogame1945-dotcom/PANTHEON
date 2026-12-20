@@ -151,8 +151,9 @@ public final class MogadorActivity extends Activity {
     }
     private void movie(){
         String uri=prefs.getString("movie","");
+        if(uri.isEmpty()){emit("movie","");return;}
         HOME.execute(()->{
-            try(InputStream in=uri.isEmpty()?getAssets().open("mogador/default.mp4"):getContentResolver().openInputStream(Uri.parse(uri))){
+            try(InputStream in=getContentResolver().openInputStream(Uri.parse(uri))){
                 ByteArrayOutputStream data=new ByteArrayOutputStream();
                 byte[] buffer=new byte[32768];
                 for(int n;(n=in.read(buffer))!=-1;){

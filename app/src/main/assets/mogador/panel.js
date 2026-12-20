@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const post=(type,value='',extra={})=>Panel.post(JSON.stringify({type,value,...extra}));
-let state={actor:'muse',conv:true,history:[],months:{},notice:'未更新',seen:[]};
+let state={actor:'muse',conv:true,history:[],months:{},notice:'未更新',seen:[],quiet:true};
 let visible=false,always=false,voice='idle',last='',sent=0,spoken='',thinking=0,monthOffset=0,temp=24,parts=[],manual=false;
 let pending='',timer,wakeUntil=0;
 const label=()=>state.actor==='muse'?'モガドール':'チャッピー';
@@ -12,7 +12,7 @@ function controls(){
  $('actor').textContent='会話先　'+label();
  $('always').textContent='常時待受　'+(always?'ON':'OFF');
  $('convmode').textContent='会話モード　'+(state.conv?'ON':'OFF');
- $('morning').checked=!!state.morning;
+ $('morning').checked=!!state.morning;$('quiet').checked=state.quiet!==false;
  $('notice').textContent=state.notice;
  $('mic').textContent=voice!=='idle'||always?'停止':'話しかける';
 }
@@ -115,11 +115,11 @@ function inbox(raw){
  if(x.type==='STATE_UPDATE'||x.type==='CALENDAR_UPDATE')snapshot(JSON.stringify(x.value));
  if(typeof x.value!=='string'||x.value.length>500)return;
  if(x.type==='MESSAGE'){$('msg').textContent=x.value;log('モガドール',x.value);}
- if(x.type==='SPEAK'&&visible)say(x.value,'モガドール');
- if(x.type==='ALARM_SET'&&visible&&confirmAction('時計で確認　'+x.value))post('alarm',x.value);
- if(x.type==='DEVICE_COMMAND'&&visible&&typeof x.arg==='string'&&confirmAction('家電操作　'+x.value+' '+x.arg))appliance(x.value,x.arg);
+ if(x.type==='SPEAK'&&visible){const d=new Date(),m=d.getHours()*60+d.getMinutes();if(state.quiet!==false&&(m>=1320||m<390)){$('msg').textContent=x.value;log('モガドール',x.value);}else say(x.value,'モガドール');}
+ if(x.type==='ALARM_SET'&&visible&&confirmAction('時計で確認　'+x.value,x.expires))post('alarm',x.value);
+ if(x.type==='DEVICE_COMMAND'&&visible&&typeof x.arg==='string'&&confirmAction('家電操作　'+x.value+' '+x.arg,x.expires))appliance(x.value,x.arg);
 }
-function confirmAction(t){return window.confirm(t);}
+function confirmAction(t,expires){return visible&&Date.now()<expires&&window.confirm(t)&&visible&&Date.now()<expires;}
 function receive(type,v){
  switch(type){
  case 'restore':
@@ -193,6 +193,7 @@ $('entry').onsubmit=e=>{e.preventDefault();handle($('prompt').value,true);$('pro
 $('options').onclick=()=>$('prefs').showModal();
 $('done').onclick=()=>$('prefs').close();
 $('terminal').onchange=e=>post('terminal',String(e.target.checked));
+$('quiet').onchange=e=>{state.quiet=e.target.checked;save();};
 $('morning').onchange=e=>{state.morning=e.target.checked;save();};
 $('alarm').onclick=()=>$('time').showModal();
 $('set').onclick=()=>{post('alarm',$('at').value);$('time').close();};
