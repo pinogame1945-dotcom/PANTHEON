@@ -772,6 +772,7 @@ final class WeatherScreen {
     private void copyRadarScreenPixels(String report) {
         final android.webkit.WebView view=radarView;
         if(view==null)return;
+        final String probeUrl=selectedRadarUrl();
         view.evaluateJavascript("(function(){var c=document.querySelector('.zoomMap canvas.maplibregl-canvas'),p=document.querySelector('.zoomMap .current-marker');if(!c||!p)return null;var b=c.getBoundingClientRect(),r=p.getBoundingClientRect();var x=(r.left+r.width/2)/innerWidth,y=r.bottom/innerHeight;var style=document.createElement('style');style.id='pantheon-pixel-probe';style.textContent='.zoomMap .current-marker,.zoomMap [class*=overlay]{visibility:hidden!important}';document.head.appendChild(style);return [x,y];})()",raw->{
             try {
                 org.json.JSONArray point=new org.json.JSONArray(raw);
@@ -786,8 +787,14 @@ final class WeatherScreen {
                             String extra=" PixelCopy="+result;
                             if(result==android.view.PixelCopy.SUCCESS){
                                 StringBuilder colors=new StringBuilder();
-                                for(int j=0;j<5;j++)for(int i=0;i<5;i++){int c=bitmap.getPixel(i,j);if(colors.length()>0)colors.append(';');colors.append(String.format(java.util.Locale.US,"%08X",c));}
-                                extra+=" screenCenterARGB="+String.format(java.util.Locale.US,"%08X",bitmap.getPixel(2,2))+" screenNeighborhoodARGB="+colors;
+                                int snowVotes=0;
+                                for(int j=0;j<5;j++)for(int i=0;i<5;i++){int c=bitmap.getPixel(i,j);if(JmaNowcast.snowPixel(c))snowVotes++;if(colors.length()>0)colors.append(';');colors.append(String.format(java.util.Locale.US,"%08X",c));}
+                                extra+=" screenCenterARGB="+String.format(java.util.Locale.US,"%08X",bitmap.getPixel(2,2))+" screenNeighborhoodARGB="+colors+" snowVotes="+snowVotes+"/25";
+                                if(view==radarView&&probeUrl.equals(selectedRadarUrl())&&probeUrl.equals(radarLoadedUrl)&&probeUrl.contains("?lat=")&&report.contains("point=true")&&report.matches("(?s).*markerOffset=-?[0-2],-?[0-2] .*")){
+                                    boolean snow=snowVotes>=20&&JmaNowcast.snowPixel(bitmap.getPixel(2,2));
+                                    weather.recordRadarSnow(snow);
+                                    extra+=" snowCorrection="+snow;
+                                }
                             }
                             bitmap.recycle();finishRadarScreenProbe(view,report,extra);
                         },new android.os.Handler(android.os.Looper.getMainLooper()));
