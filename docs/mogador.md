@@ -5,7 +5,7 @@
 - NEXUS で MUSE BRIDGE と ChatGPT を設定。会話先ボタンで切替。マイクは画面表示中だけ使用し、端末の音声認識サービスと選択中のAIに発話内容を渡す。常時待受は初期OFF。会話モードOFFでも家電命令と呼びかけには反応。会議では待受を停止する。
 - 読み上げ中は認識停止。会話は端末内に最新50件。新規発話は以前の返事待ちを置き換える。送信済み処理は取り消せない。再開時の再送には同じrequest_idを使う。
 - 天気をタップして位置情報を許可。洗濯は最大降水確率40%以上で室内干しを提案。お知らせと予定は更新ボタンまたは任意の朝7時以降の初回表示時にMUSEへ依頼。両アカウントのコネクタは本体側で設定する。予定変更はモガドールに依頼し、変更後に更新。月別キャッシュは3か月。朝の更新は無音。
-- SwitchBot メニューでトークン、シークレット、4つのリモコンIDを端末に登録。Android Keystoreで保護。受付成功は赤外線機器の実状態を保証しない。エアコン16〜30度。時計アプリでアラームを確認。
+- SwitchBot メニューでトークン、シークレット、4つのリモコンIDを端末に登録。Android Keystoreで保護。受付成功は赤外線機器の実状態を保証しない。エアコン16〜30度。
 - 試作版JPEGを同梱。元動画は設定から端末内の12MB以下のMP4を選択。
 
 ## 本体側の切替
@@ -14,7 +14,7 @@
 
     {"id":"unique-id","expires":0,"type":"MESSAGE","value":"表示する内容"}
 
-expires の 0 は失効例。SPEAK は読み上げ、STATE_UPDATE と CALENDAR_UPDATE は value に month (YYYY-MM), notice (文字列), events ([{d,t,s}]) を持つオブジェクトを指定。DEVICE_COMMAND は value に機器名、arg に turnOn / turnOff またはエアコン用の 24,5,1,on を指定。ALARM_SET は value に HH:mm を指定。操作は端末で確認する。INBOXのACKは保存確認のみ。履歴の遠隔送信と実行結果の自動返送は行わない。
+expires の 0 は失効例。SPEAK は読み上げ、STATE_UPDATE と CALENDAR_UPDATE は value に month (YYYY-MM), notice (文字列), events ([{d,t,s}]) を持つオブジェクトを指定。DEVICE_COMMAND は value に機器名、arg に turnOn / turnOff またはエアコン用の 24,5,1,on を指定。操作は端末で確認する。INBOXのACKは保存確認のみ。履歴の遠隔送信と実行結果の自動返送は行わない。
 
 ## 確認
 

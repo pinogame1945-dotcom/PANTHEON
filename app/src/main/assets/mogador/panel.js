@@ -91,9 +91,6 @@ function handle(input,explicit){
  last=simple;sent=Date.now();
  if(power)return appliance(power[1]==='電気'?'ライト':power[1],/消|けし|切|オフ/.test(power[2])?'turnOff':'turnOn');
  if(climate)return ac(climate[1],climate[2]||(climate[1]==='暖房'?24:26));
- const alarmText=simple.replace(/^アラームを?(.+?)(?:にセット|に設定)?$/,'$1アラーム');
- const a=alarmText.match(/^(?:午前)?(\d{1,2})(?:時|:)(\d{1,2})?分?(?:に|の)?(?:アラーム(?:を設定)?|起こして)$/);
- if(a&&+a[1]<24&&+(a[2]||0)<60)return post('alarm',pad(a[1])+':'+pad(a[2]||0));
  const context=state.history.filter(h=>h.who===label()||h.who==='指揮官→'+label()).slice(-6).map(h=>h.who+' '+h.t).join('\n');
  log('指揮官→'+label(),q);thinking=Date.now()+90000;
  $('msg').textContent=label()+' に送信中…　'+q;
@@ -122,7 +119,6 @@ function inbox(raw){
  if(typeof x.value!=='string'||x.value.length>500)return;
  if(x.type==='MESSAGE'){$('msg').textContent=x.value;log('モガドール',x.value);}
  if(x.type==='SPEAK'&&visible)spontaneous(x.value);
- if(x.type==='ALARM_SET'&&visible&&confirmAction('時計で確認　'+x.value,x.expires))post('alarm',x.value);
  if(x.type==='DEVICE_COMMAND'&&visible&&typeof x.arg==='string'&&confirmAction('家電操作　'+x.value+' '+x.arg,x.expires))appliance(x.value,x.arg);
 }
 function confirmAction(t,expires){return visible&&Date.now()<expires&&window.confirm(t)&&visible&&Date.now()<expires;}
@@ -207,9 +203,6 @@ $('done').onclick=()=>$('prefs').close();
 $('terminal').onchange=e=>post('terminal',String(e.target.checked));
 $('quiet').onchange=e=>{state.quiet=e.target.checked;save();};
 $('morning').onchange=e=>{state.morning=e.target.checked;save();};
-$('alarm').onclick=()=>$('time').showModal();
-$('set').onclick=()=>{post('alarm',$('at').value);$('time').close();};
-$('cancel').onclick=()=>$('time').close();
 for(const [id,cmd] of Object.entries({exit:'back',mail:'inbox',setup:'settings',auth:'nexus',choose:'video',reset:'resetVideo'}))$(id).onclick=()=>post(cmd);
 function requestNotice(){if(!state.noticePrompt)return note('お知らせの指示を設定してください');state.noticeLast=Date.now();save();post('notice',state.noticePrompt);note('お知らせをMUSEに照会中…');}
 for(const [id,title] of [['weather','天気'],['laundry','洗濯'],['notice','お知らせ']]){$(id).parentElement.onclick=()=>{$('cardtitle').textContent=title;$('cardfull').textContent=$(id).textContent;$('noticeconfig').hidden=id!=='notice';$('weatherrefresh').hidden=id!=='weather';$('noticeprompt').value=state.noticePrompt||'';$('noticeinterval').value=String(state.noticeInterval||0);$('carddialog').showModal();};}

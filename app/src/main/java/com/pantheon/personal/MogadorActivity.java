@@ -5,7 +5,6 @@ import android.content.*;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.*;
-import android.provider.AlarmClock;
 import android.view.WindowManager;
 import android.webkit.*;
 import java.io.*;
@@ -133,14 +132,6 @@ public final class MogadorActivity extends Activity {
                     try{result=home.execute(v,arg);}catch(Exception e){result="受付を確認できません。設定と通信を確認してください";}
                     String msg=result;ui.post(()->{if(active)emit("device",msg);});
                 });
-                break;
-            case "alarm":
-                if(v.matches("([01][0-9]|2[0-3]):[0-5][0-9]")){
-                    startActivity(new Intent(AlarmClock.ACTION_SET_ALARM)
-                        .putExtra(AlarmClock.EXTRA_HOUR,Integer.parseInt(v.substring(0,2)))
-                        .putExtra(AlarmClock.EXTRA_MINUTES,Integer.parseInt(v.substring(3)))
-                        .putExtra(AlarmClock.EXTRA_MESSAGE,"MOGADOR").putExtra(AlarmClock.EXTRA_SKIP_UI,false));
-                }
                 break;
             case "video":
                 startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("video/mp4")

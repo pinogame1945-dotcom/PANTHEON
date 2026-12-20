@@ -36,7 +36,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    handle('会議資料を確認',false);handle('モガドール、おはよう',false);handle('モガドール、おはよう',false);
    handle('電気を消して',false);handle('エアコン冷房25度',false);handle('電気を消してはいけない',false);
    receive('reply_muse','おはよう');
-   handle('アラームを7時30分に設定',true);
+   receive('inbox',JSON.stringify({id:'removed-alarm',type:'ALARM_SET',expires:Date.now()+60000,value:'07:30'}));
    const envelope=JSON.stringify({id:'one',type:'SPEAK',expires:Date.now()+60000,value:'テスト'});
    receive('inbox',envelope);receive('inbox',envelope);
    receive('inbox',JSON.stringify({id:'old',expires:0,type:'SPEAK',value:'無効'}));
@@ -56,7 +56,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  assert.deepEqual(ev.filter(x=>x.type==='ask').map(x=>x.actor),['muse','chatgpt']);
  assert.deepEqual(ev.filter(x=>x.type==='device').map(x=>x.arg),['turnOff','25,2,1,on','turnOn']);
  assert.equal(ev.filter(x=>x.type==='refresh').length,1);
- assert.deepEqual(ev.filter(x=>x.type==='alarm').map(x=>x.value),['07:30']);
+ assert.equal(ev.filter(x=>x.type==='alarm').length,0);
+ assert.equal(await page.locator('#alarm,#time').count(),0);
  assert.deepEqual(ev.filter(x=>x.type==='speak').map(x=>x.value),['おはよう','テスト','定期発話テスト']);
  assert.deepEqual(errors,[]);console.log(width,'PASS');
  }
