@@ -185,7 +185,13 @@ final class JmaNowcast {
         JSONObject cur=forecast==null?null:forecast.optJSONObject("current");
         if(cur==null)return -1;
         int model=cur.optInt("weather_code",-1),l=level(forecast,now);
-        if(snowRadarFresh(forecast,now))return l>=5?75:l==4?73:71;
+        if(snowRadarFresh(forecast,now)){
+            int phase=forecast.optInt("_pantheon_wni_phase",2);
+            int strength=l>=5?2:l==4?1:l>=2?0:Math.min(2,Math.max(0,(forecast.optInt("_pantheon_wni_strength",1)-1)/2));
+            if(phase==0)return 61+2*strength;
+            if(phase==1)return 71+2*strength;
+            if(phase==2)return 71+2*strength;
+        }
         if(l<1)return model;
         return reconcile(model,l,cur.optDouble("temperature_2m",Double.NaN),
             cur.optDouble("cloud_cover",Double.NaN),cur.optDouble("precipitation",Double.NaN));
@@ -194,10 +200,30 @@ final class JmaNowcast {
         long at=forecast==null?0:forecast.optLong("_pantheon_wni_snow_at",0);
         return at>0&&now>=at&&now-at<=300000;
     }
-    static boolean snowPixel(int argb){
-        int a=argb>>>24,r=(argb>>>16)&255,g=(argb>>>8)&255,b=argb&255;
-        return a==255&&r>=220&&r<=255&&g>=130&&g<=180&&b>=160&&b<=205&&r-g>=65&&b-g>=18&&b-g<=40;
+    static final int[][] WNI_PALETTE={
+        {0xBBDEFB,0x64B5F6,0x2196F3,0x1976D2,0x0D47A1},
+        {0xEAEFF1,0xC1CCD1,0x90A4AE,0x6F7D84,0x4F575B},
+        {0xF8BBD0,0xF06292,0xE91E63,0xC2185B,0x880E4F}
+    };
+    // Match opaque legend colors and plausible blends with neutral map backgrounds.
+    // Gray alone cannot distinguish sleet from roads: leave it unconfirmed.
+    static int radarColor(int argb){
+        if((argb>>>24)!=255)return -1;
+        int r=(argb>>>16)&255,g=(argb>>>8)&255,b=argb&255;
+        int phase=r-g>=25&&b-g>=12&&r>b?2:b-r>=30&&g-r>=12?0:-1;
+        if(phase<0)return -1;
+        double best=Double.POSITIVE_INFINITY;int match=-1;
+        for(int i=0;i<5;i++){
+            int c=WNI_PALETTE[phase][i],pr=c>>16&255,pg=c>>8&255,pb=c&255;
+            for(int a=65;a<=100;a+=5)for(int bg=100;bg<=255;bg+=5){
+                double f=a/100.0,dr=r-(pr*f+bg*(1-f)),dg=g-(pg*f+bg*(1-f)),db=b-(pb*f+bg*(1-f));
+                double d=dr*dr+dg*dg+db*db;
+                if(d<best){best=d;match=phase*5+i;}
+            }
+        }
+        return best<=1200?match:-1;
     }
+    static boolean snowPixel(int argb){return radarColor(argb)>=10;}
     static int reconcile(int model,int level,double temp,double cloud,double precipitation){
         boolean dry=model>=0&&model<=3||model==45||model==48;
         boolean liquid=model==51||model==53||model==55||model==61||model==63||model==65||model==80||model==81||model==82;
