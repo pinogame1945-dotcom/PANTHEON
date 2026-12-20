@@ -787,13 +787,16 @@ final class WeatherScreen {
                             String extra=" PixelCopy="+result;
                             if(result==android.view.PixelCopy.SUCCESS){
                                 StringBuilder colors=new StringBuilder();
-                                int snowVotes=0;
-                                for(int j=0;j<5;j++)for(int i=0;i<5;i++){int c=bitmap.getPixel(i,j);if(JmaNowcast.snowPixel(c))snowVotes++;if(colors.length()>0)colors.append(';');colors.append(String.format(java.util.Locale.US,"%08X",c));}
-                                extra+=" screenCenterARGB="+String.format(java.util.Locale.US,"%08X",bitmap.getPixel(2,2))+" screenNeighborhoodARGB="+colors+" snowVotes="+snowVotes+"/25";
+                                int snowVotes=0,rainVotes=0;int[] bins=new int[15];
+                                for(int j=0;j<5;j++)for(int i=0;i<5;i++){int c=bitmap.getPixel(i,j);int band=JmaNowcast.radarColor(c);if(band>=0){bins[band]++;if(band>=10)snowVotes++;else if(band<5)rainVotes++;}if(colors.length()>0)colors.append(';');colors.append(String.format(java.util.Locale.US,"%08X",c));}
+                                extra+=" screenCenterARGB="+String.format(java.util.Locale.US,"%08X",bitmap.getPixel(2,2))+" screenNeighborhoodARGB="+colors+" snowVotes="+snowVotes+"/25 rainVotes="+rainVotes+"/25";
                                 if(view==radarView&&probeUrl.equals(selectedRadarUrl())&&probeUrl.equals(radarLoadedUrl)&&probeUrl.contains("?lat=")&&report.contains("point=true")&&report.matches("(?s).*markerOffset=-?[0-2],-?[0-2] .*")){
-                                    boolean snow=snowVotes>=20&&JmaNowcast.snowPixel(bitmap.getPixel(2,2));
-                                    weather.recordRadarSnow(snow);
-                                    extra+=" snowCorrection="+snow;
+                                    int center=JmaNowcast.radarColor(bitmap.getPixel(2,2));
+                                    int phase=snowVotes>=20&&center>=10?2:rainVotes>=20&&center>=0&&center<5?0:-1;
+                                    int strength=1;
+                                    if(phase>=0){int best=0;for(int i=0;i<5;i++)if(bins[phase*5+i]>best){best=bins[phase*5+i];strength=i+1;}}
+                                    weather.recordRadarPhase(phase,strength);
+                                    extra+=" radarPhase="+phase+" radarStrength="+strength;
                                 }
                             }
                             bitmap.recycle();finishRadarScreenProbe(view,report,extra);
