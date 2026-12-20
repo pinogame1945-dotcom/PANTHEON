@@ -760,6 +760,7 @@ final class WeatherScreen {
         radarView.evaluateJavascript("(function(){var out=[];var els=document.querySelectorAll('body *');for(var i=0;i<els.length&&out.length<220;i++){var e=els[i],r=e.getBoundingClientRect(),st=getComputedStyle(e);if(r.width<12||r.height<10||r.bottom<0||r.top>innerHeight||st.display==='none')continue;if(e.tagName==='IMG'&&(!e.id&&!e.className))continue;if(e.id||e.className||e.matches('button,a,input,[role]')){var cl=typeof e.className==='string'?e.className:e.className.baseVal||'';out.push(e.tagName+' #'+e.id+' .'+cl+' '+Math.round(r.x)+','+Math.round(r.y)+' '+Math.round(r.width)+'x'+Math.round(r.height)+' '+st.visibility+' '+(e.getAttribute('aria-label')||e.getAttribute('title')||'').slice(0,100));}}var wn=document.querySelector('.zoomMap .maplibregl-map');if(wn){var q=new URLSearchParams(location.search),pin=wn.querySelector('.current-marker'),box=wn.getBoundingClientRect(),pt=pin&&pin.getBoundingClientRect();var sample='';try{var c=wn.querySelector('canvas.maplibregl-canvas');if(!c||!pt)throw Error('canvas or marker missing');var b=c.getBoundingClientRect(),x=Math.floor((pt.left+pt.width/2-b.left)*c.width/b.width),y=Math.floor((pt.bottom-b.top)*c.height/b.height);if(x<0||y<0||x>=c.width||y>=c.height)throw Error('point outside canvas');var d=document.createElement('canvas');d.width=5;d.height=5;var ctx=d.getContext('2d');ctx.drawImage(c,x-2,y-2,5,5,0,0,5,5);var v=ctx.getImageData(0,0,5,5).data;var colors=[];for(var k=0;k<25;k++){var i=k*4;colors.push(Array.from(v.slice(i,i+4)).join(','));}sample=' pixel='+x+','+y+' buffer='+c.width+'x'+c.height+' centerRGBA='+colors[12]+' neighborhoodRGBA='+colors.join(';');}catch(e){sample=' pixelError='+e.message;}return 'WNI MapLibre '+wn.clientWidth+'x'+wn.clientHeight+' point='+(q.has('lat')&&q.has('lon'))+' markerOffset='+(pt?Math.round(pt.left+pt.width/2-box.left-box.width/2)+','+Math.round(pt.bottom-box.top-box.height/2):'missing')+sample+'\\n'+out.join('\\n');}var m=document.querySelector('.jmatile-map.leaflet-container');var r=window.__pantheonCompactV3;return 'JMA DOM '+innerWidth+'x'+innerHeight+' MAP '+(m?m.clientWidth+'x'+m.clientHeight:'not found')+' LEAFLET '+(r?r.method+' '+r.size+' calls='+r.calls:'unavailable')+'\\n'+out.join('\\n');})();",raw->{
             try {
                 String value=new org.json.JSONArray("["+raw+"]").getString(0);
+                if(value.startsWith("WNI MapLibre")&&android.os.Build.VERSION.SDK_INT>=26){copyRadarScreenPixels(value);return;}
                 android.content.ClipboardManager cb=(android.content.ClipboardManager)activity.getSystemService(Context.CLIPBOARD_SERVICE);
                 cb.setPrimaryClip(android.content.ClipData.newPlainText("Radar DOM",value));
                 Toast.makeText(activity,"表示構造をコピーしました",Toast.LENGTH_SHORT).show();
@@ -767,6 +768,41 @@ final class WeatherScreen {
                 Toast.makeText(activity,"解析結果を取得できません",Toast.LENGTH_SHORT).show();
             }
         });
+    }
+    private void copyRadarScreenPixels(String report) {
+        final android.webkit.WebView view=radarView;
+        if(view==null)return;
+        view.evaluateJavascript("(function(){var c=document.querySelector('.zoomMap canvas.maplibregl-canvas'),p=document.querySelector('.zoomMap .current-marker');if(!c||!p)return null;var b=c.getBoundingClientRect(),r=p.getBoundingClientRect();var x=(r.left+r.width/2)/innerWidth,y=r.bottom/innerHeight;var style=document.createElement('style');style.id='pantheon-pixel-probe';style.textContent='.zoomMap .current-marker,.zoomMap [class*=overlay]{visibility:hidden!important}';document.head.appendChild(style);return [x,y];})()",raw->{
+            try {
+                org.json.JSONArray point=new org.json.JSONArray(raw);
+                final double x=point.getDouble(0),y=point.getDouble(1);
+                view.postDelayed(()->{
+                    try {
+                        if(view!=radarView||!view.isShown())throw new IllegalStateException("view unavailable");
+                        int[] pos=new int[2];view.getLocationInWindow(pos);
+                        int px=pos[0]+(int)Math.round(x*view.getWidth()),py=pos[1]+(int)Math.round(y*view.getHeight());
+                        Bitmap bitmap=Bitmap.createBitmap(5,5,Bitmap.Config.ARGB_8888);
+                        android.view.PixelCopy.request(activity.getWindow(),new Rect(px-2,py-2,px+3,py+3),bitmap,result->{
+                            String extra=" PixelCopy="+result;
+                            if(result==android.view.PixelCopy.SUCCESS){
+                                StringBuilder colors=new StringBuilder();
+                                for(int j=0;j<5;j++)for(int i=0;i<5;i++){int c=bitmap.getPixel(i,j);if(colors.length()>0)colors.append(';');colors.append(String.format(java.util.Locale.US,"%08X",c));}
+                                extra+=" screenCenterARGB="+String.format(java.util.Locale.US,"%08X",bitmap.getPixel(2,2))+" screenNeighborhoodARGB="+colors;
+                            }
+                            bitmap.recycle();finishRadarScreenProbe(view,report,extra);
+                        },new android.os.Handler(android.os.Looper.getMainLooper()));
+                    }catch(Exception e){finishRadarScreenProbe(view,report," PixelCopyError="+e.getMessage());}
+                },250);
+            }catch(Exception e){finishRadarScreenProbe(view,report," PixelCopyError="+e.getMessage());}
+        });
+    }
+    private void finishRadarScreenProbe(android.webkit.WebView view,String report,String extra){
+        if(view==radarView)view.evaluateJavascript("(function(){var s=document.getElementById('pantheon-pixel-probe');if(s)s.remove();})()",null);
+        int line=report.indexOf('\n');
+        String value=line<0?report+extra:report.substring(0,line)+extra+report.substring(line);
+        android.content.ClipboardManager cb=(android.content.ClipboardManager)activity.getSystemService(Context.CLIPBOARD_SERVICE);
+        cb.setPrimaryClip(android.content.ClipData.newPlainText("Radar DOM",value));
+        Toast.makeText(activity,"ピクセル診断をコピーしました",Toast.LENGTH_SHORT).show();
     }
     void releaseRadar() {
         refreshHandler.removeCallbacks(weatherUiUpdate);
