@@ -94,6 +94,7 @@ public final class PantheonWidget extends AppWidgetProvider {
         if(code==2)return day?"⛅":"☁️";
         if(code==3)return "☁️";
         if(code==45||code==48)return "🌫️";
+        if(code==68)return "🌨️";
         if(code>=95)return "⛈️";
         if((code>=71&&code<=77)||code==85||code==86)return "❄️";
         return "🌧️";
